@@ -1,0 +1,101 @@
+{
+  "entities": {
+    "Employee": {
+      "title": "Employee Master Data",
+      "description": "Raw employee data imported from Excel",
+      "type": "object",
+      "properties": {
+        "EmpID": { "type": "string", "description": "Employee ID (Document ID)" },
+        "EmpName": { "type": "string" },
+        "EmpSection": { "type": "string" },
+        "EmpDept": { "type": "string" },
+        "EmpJob": { "type": "string" },
+        "Email": { "type": "string" }
+      },
+      "required": ["EmpID", "EmpName", "EmpSection"]
+    },
+    "SystemRole": {
+      "title": "System Roles & Permissions",
+      "description": "Security roles for users",
+      "type": "object",
+      "properties": {
+        "role": { "type": "string", "enum": ["super_admin", "admin", "manager", "user"] },
+        "department": { "type": "string" },
+        "section": { "type": "string" },
+        "needsPasswordChange": { "type": "boolean" }
+      }
+    },
+    "TravelForm": {
+      "title": "Travel Request Form",
+      "description": "Administrative form for air/land travel",
+      "type": "object",
+      "properties": {
+        "formId": { "type": "string" },
+        "empId": { "type": "string" },
+        "empName": { "type": "string" },
+        "empSection": { "type": "string" },
+        "destination": { "type": "string" },
+        "travelDate": { "type": "string", "format": "date" },
+        "status": { "type": "string", "enum": ["pending", "approved", "rejected"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      }
+    },
+    "DocumentTemplate": {
+      "title": "Document Template",
+      "description": "Word templates for the DocGen system",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "content": { "type": "string", "description": "Base64 encoded .docx file content" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      }
+    },
+    "SignerProfile": {
+      "title": "User Signer Profile",
+      "description": "Administrator's personal signature details",
+      "type": "object",
+      "properties": {
+        "SignerName": { "type": "string" },
+        "SignerJob": { "type": "string" },
+        "SignerPhone": { "type": "string" }
+      }
+    },
+    "AppraisalArchive": {
+      "title": "Appraisal Archive",
+      "description": "Archived employee performance appraisals",
+      "type": "object",
+      "properties": {
+        "EmpID": { "type": "string" },
+        "year": { "type": "number" },
+        "finalTotalScore": { "type": "number" },
+        "finalRating": { "type": "string" }
+      }
+    }
+  },
+  "firestore": {
+    "/employees/{empId}": {
+      "schema": "Employee",
+      "description": "Master list of all employees"
+    },
+    "/system_roles/{userId}": {
+      "schema": "SystemRole",
+      "description": "Security and RBAC mapping"
+    },
+    "/forms_hr_travel/{formId}": {
+      "schema": "TravelForm",
+      "description": "Stored travel request forms"
+    },
+    "/document_templates/{templateId}": {
+      "schema": "DocumentTemplate",
+      "description": "Word templates stored as base64 for dynamic generation"
+    },
+    "/user_signer_profiles/{userId}": {
+      "schema": "SignerProfile",
+      "description": "Saved signer information unique to each administrator"
+    },
+    "/annual_appraisal_archive/{docId}": {
+      "schema": "AppraisalArchive",
+      "description": "Archived employee performance appraisals"
+    }
+  }
+}

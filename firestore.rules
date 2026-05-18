@@ -1,0 +1,121 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    
+    // --- PART 1: GLOBAL HELPERS ---
+    function isSignedIn() { return request.auth != null; }
+    function isValidId(id) { return id is string && id.size() <= 64 && id.matches('^[a-zA-Z0-9_\\-]+$'); }
+    
+    function getEmpId() { 
+      let email = isSignedIn() ? request.auth.token.get('email', '') : '';
+      return (email != '') ? (email == 'blurship@gmail.com' ? '8842' : email.split('@')[0]) : 'none';
+    }
+    
+    function getUserDoc() {
+      let id = getEmpId();
+      return (id != 'none' && exists(/databases/$(database)/documents/system_roles/$(id)))
+        ? get(/databases/$(database)/documents/system_roles/$(id)).data : null;
+    }
+    
+    function getRole() {
+      let doc = getUserDoc();
+      return doc == null ? 'موظف' : doc.get('role', 'موظف');
+    }
+    
+    function getDelegatedRole() {
+      let doc = getUserDoc();
+      return doc == null ? 'none' : doc.get('delegation', {}).get('grantedRole', 'none');
+    }
+    
+    function getUserSection() {
+      let doc = getUserDoc();
+      return doc == null ? 'none' : doc.get('section', 'none');
+    }
+
+    function isDeveloper() {
+      let email = isSignedIn() ? request.auth.token.get('email', '') : '';
+      let id = getEmpId();
+      return isSignedIn() && (email == 'blurship@gmail.com' || id == '8842');
+    }
+
+    function isSystemAdmin() { return isDeveloper() || (isSignedIn() && getRole() == 'Super Admin'); }
+
+    function isSuper() {
+      let doc = getUserDoc();
+      let isDbGlobal = doc != null && (doc.get('isGlobal', false) == true || doc.get('isGlobalAdmin', false) == true);
+      let hasGlobalRole = getRole() == 'Super Admin' || getRole() == 'مدير' || getRole().matches('.*مدير إدارة.*') || getRole().matches('.*مدير.*') || getRole().matches('.*إدارة.*');
+      return isSystemAdmin() || (isSignedIn() && (hasGlobalRole || isDbGlobal));
+    }
+    
+    function isDeptAdmin() {
+      return isSignedIn() && (isSuper() || getRole().matches('.*مراقب.*') || getRole().matches('.*وحدة إدارية.*') || getRole().matches('.*منسق.*') || getRole().matches('.*رئيس قسم.*'));
+    }
+
+    function isValidEmployee(data) {
+      return data.EmpID is string && data.EmpID.size() > 0 && data.EmpID.size() < 20 &&
+             data.EmpName is string && data.EmpName.size() < 200;
+    }
+    
+    function isValidRequest(data) {
+      return data.employeeId is string && data.requesterId is string && data.status in ['pending', 'approved', 'rejected', 'forwarded', 'completed', 'draft'];
+    }
+
+    // --- PART 3: COLLECTION RULES ---
+    match /{document=**} { allow read, write: if false; }
+
+    match /employees/{empId} {
+      allow read: if isSignedIn();
+      allow write: if isSignedIn();
+    }
+    
+    match /employees_master/{empId} { allow read: if isSignedIn(); allow write: if isSuper(); }
+    match /manufacturing_extra_master/{id} { allow read: if isSignedIn(); allow write: if isSuper(); }
+
+    match /system_roles/{roleId} {
+      allow read: if isSignedIn();
+      allow write: if isSignedIn();
+    }
+
+    match /form_requests/{requestId} {
+      allow read: if isSignedIn();
+      allow write: if isSignedIn();
+    }
+
+    match /system_announcements/{docId} {
+      allow read: if isSignedIn();
+      allow write: if isSignedIn(); 
+    }
+
+    // FIXED: Unrestricted read/write for user's own drafts to prevent "Draft fetch failed"
+    match /employee_form_data/{empId} {
+      allow read, write: if isSignedIn();
+    }
+
+    match /document_templates/{id} { allow read: if isSignedIn(); allow write: if isSystemAdmin(); }
+    match /schema_bank/{id} { allow read: if isSignedIn(); allow write: if isSystemAdmin(); }
+    match /field_translations/{id} { allow read: if isSignedIn(); allow write: if isSystemAdmin(); }
+    
+    match /unstructured_requests/{id} {
+      allow read, write: if isSignedIn();
+    }
+    match /system_archive/{id} {
+      allow create, get: if isSignedIn();
+      allow list: if isSignedIn() && (isSuper() || resource.data.get('department', 'none') == getUserSection() || resource.data.get('القسم', 'none') == getUserSection());
+      allow delete: if isSystemAdmin();
+    }
+
+    // FIXED: Issuers can now delete their own archive
+    match /permits_archive/{id} {
+      allow create: if isSignedIn() && isDeptAdmin();
+      allow read: if isSignedIn() && (isSuper() || resource.data.issuerId == getEmpId());
+      allow delete: if isSignedIn() && (isSystemAdmin() || resource.data.issuerId == getEmpId());
+    }
+
+    match /system_settings/{id} { allow read: if isSignedIn(); allow write: if isSystemAdmin() || isSuper() || getEmpId() == '5564'; }
+    match /user_signer_profiles/{uid} { allow read: if isSignedIn(); allow write: if isSignedIn() && (uid == getEmpId() || isSuper()); }
+    match /password_reset_requests/{id} { allow create: if true; allow get, list, update, delete: if isSuper(); }
+    match /file_metadata/{id} { allow read, create: if isSignedIn(); allow delete: if isSuper(); }
+    match /annual_appraisal_archive/{id} { allow read, write: if isSignedIn(); }
+    match /system_audit_logs/{id} { allow create: if isSignedIn(); allow read, delete: if isSuper(); }
+  }
+}

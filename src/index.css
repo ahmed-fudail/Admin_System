@@ -1,0 +1,148 @@
+@import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Inter:wght@300;400;500;600;700;800;900&display=swap');
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+}
+
+@layer base {
+  :root {
+    --bg: #0f172a;
+    --card-bg: #1e293b;
+    --accent: #38bdf8;
+    --text-main: #f8fafc;
+    --text-dim: #94a3b8;
+    --border: rgba(148, 163, 184, 0.2);
+    --success: #22c55e;
+    --label-font-size: 0.625rem; /* default to 10px */
+  }
+
+  /* Light Theme Overrides */
+  .light-theme {
+    --bg: #f8fafc;
+    --card-bg: #ffffff;
+    --text-main: #0f172a;
+    --text-dim: #475569;
+    --border: rgba(15, 23, 42, 0.1);
+  }
+
+  .light-theme .bento-card {
+    background-image: none !important;
+    background-color: var(--card-bg) !important;
+    color: var(--text-main) !important;
+  }
+
+  body {
+    @apply antialiased overflow-x-hidden;
+    background-color: var(--bg);
+    color: var(--text-main);
+    direction: rtl;
+  }
+
+  .light-theme [class*="bg-[#0f172a]"], .light-theme [class*="bg-slate-900"] {
+    background-color: var(--bg) !important;
+  }
+  
+  .light-theme [class*="from-[#0f172a]"], .light-theme [class*="from-slate-800"], .light-theme [class*="to-slate-800"], .light-theme [class*="to-slate-900"] {
+    background-image: none !important;
+  }
+
+  .light-theme [class*="bg-[#1e293b]"], .light-theme [class*="bg-slate-800"] {
+    background-color: var(--card-bg) !important;
+  }
+
+  .light-theme [class*="text-[#f8fafc]"], .light-theme [class*="text-white"], .light-theme [class*="text-slate-200"] {
+    color: var(--text-main) !important;
+  }
+
+  .light-theme [class*="text-[#94a3b8]"], .light-theme [class*="text-slate-400"] {
+    color: var(--text-dim) !important;
+  }
+
+  .light-theme [class*="border-white/"], .light-theme [class*="border-[rgba(148,163,184,"] {
+    border-color: var(--border) !important;
+  }
+
+  .light-theme [class*="bg-black/"] {
+    background-color: rgba(0,0,0,0.03) !important;
+  }
+
+  .light-theme [class*="bg-white/"] {
+    background-color: rgba(0,0,0,0.05) !important;
+  }
+}
+
+@layer utilities {
+  .text-\[10px\] {
+    font-size: var(--label-font-size, 0.625rem) !important;
+  }
+  .text-\[9px\] {
+    font-size: calc(var(--label-font-size, 0.625rem) * 0.9) !important;
+  }
+  .text-xs {
+    font-size: calc(var(--label-font-size, 0.625rem) * 1.2) !important;
+  }
+  label {
+    font-size: var(--label-font-size, 0.625rem) !important;
+  }
+}
+
+/* Custom Utility Classes for Bento */
+.bento-card {
+  @apply rounded-xl p-5 flex flex-col shadow-sm transition-colors;
+  background-color: var(--card-bg);
+  border: 1px solid var(--border);
+}
+
+.bento-title {
+  @apply text-sm mb-4 flex items-center gap-2 font-medium;
+  color: var(--text-dim);
+}
+
+.status-badge {
+  @apply text-[11px] font-mono px-2 py-1 border border-[#38bdf8] text-[#38bdf8] rounded uppercase;
+}
+
+.custom-scrollbar::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+.custom-scrollbar::-webkit-scrollbar-track {
+  background: rgba(255, 255, 255, 0.05);
+  border-radius: 10px;
+}
+
+.custom-scrollbar::-webkit-scrollbar-thumb {
+  background: rgba(56, 189, 248, 0.2);
+  border-radius: 10px;
+}
+
+.custom-scrollbar::-webkit-scrollbar-thumb:hover {
+  background: rgba(56, 189, 248, 0.4);
+}
+
+/* Date Input Indicator Icon Visibility */
+input[type="date"]::-webkit-calendar-picker-indicator {
+  cursor: pointer;
+  opacity: 0.7;
+  /* Make the dark icon light in dark mode (default) and tint it slightly */
+  filter: invert(1) sepia(1) saturate(5) hue-rotate(175deg);
+  transition: all 0.2s ease;
+}
+
+input[type="date"]:hover::-webkit-calendar-picker-indicator {
+  opacity: 1;
+  filter: invert(1) sepia(1) saturate(8) hue-rotate(175deg);
+}
+
+/* Light theme overrides for date picker icon */
+.light-theme input[type="date"]::-webkit-calendar-picker-indicator {
+  /* Keep it dark but clearly visible and tinted */
+  filter: invert(0) sepia(1) saturate(5) hue-rotate(175deg) brightness(0.6);
+}
+
+.light-theme input[type="date"]:hover::-webkit-calendar-picker-indicator {
+  filter: invert(0) sepia(1) saturate(8) hue-rotate(175deg) brightness(0.4);
+}

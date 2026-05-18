@@ -1,0 +1,43 @@
+109:  const [employees, setEmployees] = useState<Employee[]>([]);
+215:      const emp = employees.find((e) => e.EmpID === forcedEmpId);
+218:  }, [forcedEmpId, employees]);
+286:      const emp = employees.find(e => e.EmpID === selectedEmpId);
+333:      const activeEmp = employees.find((e) => e.EmpID === selectedEmpId);
+537:          const emp = employees.find((e) => e.EmpID === selectedEmpId);
+579:              const emp = employees.find(e => e.EmpID === reqData.employeeId);
+595:  }, [resumeRequestId, employees]);
+598:    if (!force && employees.length > 0) return;
+617:      const employeesCol = collection(db, "employees");
+625:        const baseQuery = query(employeesCol);
+637:          handleFirestoreError(err, OperationType.LIST, "employees");
+643:          const docSnap = await getDoc(doc(db, "employees", String(empId)));
+652:            `employees/${user?.empId}/fallback`
+657:        const baseQuery = query(employeesCol, where("EmpSection", "==", userSection));
+676:          const docSnap = await getDoc(doc(db, "employees", String(empId)));
+685:            `employees/${user?.empId}/default`,
+714:      const employeesCol = collection(db, "employees");
+719:          query(employeesCol, where('EmpID', '==', Number(trimmed))),
+720:          query(employeesCol, where('empId', '==', Number(trimmed))),
+721:          query(employeesCol, where('EmpID', '==', String(trimmed))),
+722:          query(employeesCol, where('empId', '==', String(trimmed)))
+737:          employeesCol,
+859:      const snap = await getDocs(collection(db, "employees"));
+1062:          // Wait, employees usually have EmpID as document ID? Let's use EmpID as doc index if possible, otherwise just use addDoc / new doc.
+1063:          // Oh, original code might have used doc(db, 'employees', String(emp.EmpID))
+1065:          const docRef = doc(db, "employees", String(empIdStr));
+1211:        ? employees.filter((e) => Array.isArray(selectedEmpIds) && selectedEmpIds.includes(e.EmpID))
+1212:        : employees.filter((e) => e.EmpID === selectedEmpId);
+1235:              await updateDoc(doc(db, "employees", empToProcess.EmpID), updates);
+1304:            employees: chunk.map((emp, i) => ({
+1350:            employees: empsToProcess.map((emp) => ({
+1840:      const activeEmp = employees.find((e) => e.EmpID === selectedEmpId);
+1935:        const tManager = employees.find(e => e.EmpID === targetManagerId);
+2015:        ? employees.filter((e) => Array.isArray(selectedEmpIds) && selectedEmpIds.some(item => String(item) === String(e.EmpID)))
+2016:        : employees.filter((e) => String(e.EmpID) === String(selectedEmpId));
+2087:              await updateDoc(doc(db, "employees", empToProcess.EmpID), updates);
+2154:          const tManager = employees.find(e => String(e.EmpID) === String(targetManagerId));
+2230:    // Self service overrides role restrictions for normal employees
+2952:                      2. اختيار الموظف {totalSectionEmployees !== null ? `(إجمالي السجلات: ${totalSectionEmployees} | المعروض: ${employees.length})` : 'جاري الحساب...'}
+3001:                        const emp = employees.find((e) => e.EmpID === id);
+3026:                    {employees.length === 0 ? (
+3031:                      employees.map((emp) => {
