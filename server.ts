@@ -19,17 +19,19 @@ const { createCanvas, Canvas, Image } = canvasReq;
 // Custom canvas factory for Node.js
 class NodeCanvasFactory {
   create(width: number, height: number) {
-    const canvas  = createCanvas(width, height);
+    const canvas = createCanvas(width, height);
     const context = canvas.getContext('2d');
     return { canvas, context };
   }
-  reset(data: any, width: number, height: number) {
-    data.canvas.width  = width;
-    data.canvas.height = height;
+  reset(canvasAndContext: any, width: number, height: number) {
+    canvasAndContext.canvas.width = width;
+    canvasAndContext.canvas.height = height;
   }
-  destroy(data: any) {
-    data.canvas.width  = 0;
-    data.canvas.height = 0;
+  destroy(canvasAndContext: any) {
+    canvasAndContext.canvas.width = 0;
+    canvasAndContext.canvas.height = 0;
+    canvasAndContext.canvas = null;
+    canvasAndContext.context = null;
   }
 }
 
@@ -425,24 +427,28 @@ async function startServer() {
 
       // 3. Render the requested page
       const page       = await pdf.getPage(pageNum);
-      const viewport   = page.getViewport({ scale });
-      const factory    = new NodeCanvasFactory();
-      const canvasData = factory.create(viewport.width, viewport.height);
+      const viewport = page.getViewport({ scale: Number(scale) || 2.0 });
+
+      // 1. Instantiate the factory
+      const canvasFactory = new NodeCanvasFactory();
+      const canvasAndContext = canvasFactory.create(viewport.width, viewport.height);
 
       // White background
-      canvasData.context.fillStyle = '#ffffff';
-      canvasData.context.fillRect(0, 0, viewport.width, viewport.height);
+      canvasAndContext.context.fillStyle = '#ffffff';
+      canvasAndContext.context.fillRect(0, 0, viewport.width, viewport.height);
 
+      // 2. Build the render context and INJECT the factory
       const renderContext = {
-        canvasContext: canvasData.context as any,
+        canvasContext: canvasAndContext.context as any,
         viewport: viewport,
-        canvasFactory: factory as any,
+        canvasFactory: canvasFactory as any
       };
 
+      // 3. Render the page
       await page.render(renderContext).promise;
 
       // 4. Send image buffer to frontend
-      const buffer = canvasData.canvas.toBuffer('image/png');
+      const buffer = canvasAndContext.canvas.toBuffer('image/png');
       
       res.setHeader('X-Total-Pages', totalPages.toString());
       res.setHeader('Content-Type', 'image/png');
