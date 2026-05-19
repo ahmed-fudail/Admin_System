@@ -14,14 +14,18 @@ dotenv.config({ path: path.resolve(process.cwd(), '.env') });
 try {
   if (admin.apps.length === 0) {
     if (!process.env.FIREBASE_SERVICE_ACCOUNT) {
-      console.error("CRITICAL: FIREBASE_SERVICE_ACCOUNT env variable is missing!");
+      console.error("CRITICAL: FIREBASE_SERVICE_ACCOUNT env variable is missing! Falling back to default credentials.");
+      admin.initializeApp({
+        projectId: process.env.VITE_FIREBASE_PROJECT_ID
+      });
+      console.log('Firebase Admin Initialized using default credentials.');
     } else {
       const serviceAccount = JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT);
       admin.initializeApp({
         credential: admin.credential.cert(serviceAccount),
-        projectId: serviceAccount.project_id // <--- CRITICAL FIX: Explicitly inject the project ID
+        projectId: serviceAccount.project_id || process.env.VITE_FIREBASE_PROJECT_ID // <--- CRITICAL FIX: Explicitly inject the project ID
       });
-      console.log("Firebase Admin Initialized Successfully with Project ID:", serviceAccount.project_id);
+      console.log("Firebase Admin Initialized Successfully with Project ID:", serviceAccount.project_id || process.env.VITE_FIREBASE_PROJECT_ID);
     }
   }
 } catch (error) {
@@ -175,6 +179,7 @@ async function startServer() {
   
   app.post('/api/admin/reset-password', async (req, res) => {
     try {
+      const auth = getAuth();
       const { empId, adminEmail } = req.body;
       if (!empId || !adminEmail) {
         return res.status(400).json({ error: 'Missing empId or adminEmail' });
@@ -184,13 +189,13 @@ async function startServer() {
       const email = `${empId}@sirte.com`;
 
       try {
-        const user = await getAuth().getUserByEmail(email);
-        await getAuth().updateUser(user.uid, { password });
+        const user = await auth.getUserByEmail(email);
+        await auth.updateUser(user.uid, { password });
         console.log(`Password reset for existing user: ${email} by ${adminEmail}`);
         return res.json({ success: true, message: 'Password reset successfully', action: 'updated' });
       } catch (error: any) {
         if (error.code === 'auth/user-not-found') {
-          await getAuth().createUser({
+          await auth.createUser({
             email,
             password,
             emailVerified: true
