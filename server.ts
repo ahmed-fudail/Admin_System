@@ -5,9 +5,27 @@ import * as dotenv from 'dotenv';
 import cors from 'cors';
 import multer from 'multer';
 import * as pdfjsLib from 'pdfjs-dist/legacy/build/pdf.js';
+import admin from 'firebase-admin';
+import { getAuth } from 'firebase-admin/auth';
 
 dotenv.config();
 dotenv.config({ path: path.resolve(process.cwd(), '.env') });
+
+try {
+  if (admin.apps.length === 0) {
+    if (process.env.FIREBASE_SERVICE_ACCOUNT) {
+      admin.initializeApp({
+        credential: admin.credential.cert(JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT))
+      });
+      console.log('Firebase Admin Initialized using FIREBASE_SERVICE_ACCOUNT.');
+    } else {
+      admin.initializeApp();
+      console.log('Firebase Admin Initialized using default credentials.');
+    }
+  }
+} catch (e) {
+  console.log("Firebase Admin Initialization Error:", e);
+}
 
 const upload = multer({ 
   storage: multer.memoryStorage(),
@@ -153,6 +171,41 @@ async function startServer() {
   });
 
   // API Routes
+  
+  app.post('/api/admin/reset-password', async (req, res) => {
+    try {
+      const { empId, adminEmail } = req.body;
+      if (!empId || !adminEmail) {
+        return res.status(400).json({ error: 'Missing empId or adminEmail' });
+      }
+      
+      const password = 'sirte@1234';
+      const email = `${empId}@sirte.com`;
+
+      try {
+        const user = await getAuth().getUserByEmail(email);
+        await getAuth().updateUser(user.uid, { password });
+        console.log(`Password reset for existing user: ${email} by ${adminEmail}`);
+        return res.json({ success: true, message: 'Password reset successfully', action: 'updated' });
+      } catch (error: any) {
+        if (error.code === 'auth/user-not-found') {
+          await getAuth().createUser({
+            email,
+            password,
+            emailVerified: true
+          });
+          console.log(`Created new user: ${email} by ${adminEmail}`);
+          return res.json({ success: true, message: 'User created with default password', action: 'created' });
+        } else {
+          throw error;
+        }
+      }
+    } catch (error: any) {
+      console.error("Admin Reset Password Error:", error);
+      return res.status(500).json({ error: error.message || 'Internal server error reset password' });
+    }
+  });
+
   app.post("/api/graph/create-draft", async (req, res) => {
     try {
       const data = req.body;

@@ -14,7 +14,7 @@ CRITICAL RULE: The file 'firestore.rules' is managed manually on the Firebase Se
 - **Animations**: Motion (framer-motion)
 - **State Management**: Zustand
 - **Backend (Serverless)**: Firebase (Auth & Firestore)
-- **Backend (Node.js)**: Express (Proxy for sensitive admin operations)
+- **Backend (Node.js)**: Express (Proxy for sensitive admin operations, Microsoft API proxying, and Firebase Admin SDK tasks such as password resets `getAuth()`)
 - **Data Handling**:
     - `xlsx`: Excel file processing and data extraction.
     - `docxtemplater` & `pizzip`: Bookmark-based Word document generation.
@@ -80,6 +80,7 @@ The import tool features a recursive mapping algorithm:
 ### 5.2 Document Generation
 - Uses **Bookmark Anchoring**: The system loads Word files (`.docx`) and injects employee data into predefined placeholders (e.g., `{EmpName}`, `{EmpID}`).
 - **Binary Processing**: Templates are stored as Base64 strings to ensure compatibility with Firestore environment limits.
+- **File Previews & PDF Rendering**: All document previews and conversions to PDF rely exclusively on a backend proxy via Microsoft Graph API integration within `server.ts`. Client-side conversion tools are forbidden to prevent CORS and resource issues.
 
 ### 5.3 Audit Trail (Archive)
 Every sensitive action:

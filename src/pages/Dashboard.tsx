@@ -87,12 +87,19 @@ export default function Dashboard() {
       const today = new Date().toISOString().split('T')[0];
       const items = snap.docs.map(d => ({ id: d.id, ...d.data() }) as any);
       
-      const activeAnnouncements = items.filter(a => a.expiresAt >= today && (
-        a.targetAudience === 'الجميع' || 
-        (a.targetAudience === 'المراقبين' && safeIncludes(user?.role, 'مراقب')) ||
-        (user?.section && safeIncludes(user.section, a.targetAudience)) ||
-        (user?.department && safeIncludes(user.department, a.targetAudience))
-      ));
+      const activeAnnouncements = items.filter(a => {
+        if (a.expiresAt < today) return false;
+        
+        const isSysAdmin = safeIncludes(user?.role, 'Super Admin') || user?.empId === '8842' || user?.email === 'blurship@gmail.com';
+        const isManager = safeIncludes(user?.role, 'مدير') || safeIncludes(user?.role, 'المدير') || safeIncludes(user?.role, 'مدير التصنيع');
+        
+        return isSysAdmin || isManager ||
+          a.targetAudience === 'الجميع' || 
+          (a.targetAudience === 'المراقبين' && safeIncludes(user?.role, 'مراقب')) ||
+          (user?.section && safeIncludes(user.section, a.targetAudience)) ||
+          (user?.department && safeIncludes(user.department, a.targetAudience)) ||
+          a.createdBy === user?.empName;
+      });
       
       setAnnouncements(activeAnnouncements);
     });
@@ -213,15 +220,15 @@ export default function Dashboard() {
     );
   };
 
-  const isGlobalAdmin = user?.role?.includes('Super Admin') || user?.empId === '8842' || user?.email === 'blurship@gmail.com' || user?.role?.includes('مدير');
-  const isDeptAdmin = user?.role?.includes('department_admin') || user?.role?.includes('وحدة إدارية') || user?.role?.includes('رئيس قسم');
-  const isDeptSupervisor = user?.role?.includes('department_supervisor') || user?.role?.includes('مراقب');
-  const isEmployee = user?.role === 'موظف';
+  const isGlobalAdmin = safeIncludes(user?.role, 'Super Admin') || user?.empId === '8842' || user?.email === 'blurship@gmail.com' || safeIncludes(user?.role, 'مدير');
+  const isDeptAdmin = safeIncludes(user?.role, 'department_admin') || safeIncludes(user?.role, 'وحدة إدارية') || safeIncludes(user?.role, 'رئيس قسم');
+  const isDeptSupervisor = safeIncludes(user?.role, 'department_supervisor') || safeIncludes(user?.role, 'مراقب');
+  const isEmployee = typeof user?.role === 'string' ? user?.role === 'موظف' : (Array.isArray(user?.role) && user.role.length === 1 && user.role[0] === 'موظف');
 
   const checkAccess = (moduleKey: string, defaultAccess: boolean) => {
     if (isGlobalAdmin) return true;
     if (moduleRbac[moduleKey]) {
-      return moduleRbac[moduleKey].some((role: string) => user?.role?.includes(role));
+      return moduleRbac[moduleKey].some((role: string) => safeIncludes(user?.role, role));
     }
     return defaultAccess;
   };
@@ -231,7 +238,7 @@ export default function Dashboard() {
   const canViewArchive = checkAccess('archive_tab', (isGlobalAdmin || isDeptAdmin || isDeptSupervisor) && !isEmployee);
   const canManageRequests = checkAccess('requests_tab', (user?.empId === '5564' || isGlobalAdmin || isDeptSupervisor || isDeptAdmin) && !isEmployee);
   const canViewBulkPermits = checkAccess('bulk_permits_tab', isGlobalAdmin || isDeptAdmin);
-  const canViewAppraisals = checkAccess('appraisal_tab', isGlobalAdmin || isDeptSupervisor || user?.role?.includes('منسق') || isDeptAdmin);
+  const canViewAppraisals = checkAccess('appraisal_tab', isGlobalAdmin || isDeptSupervisor || safeIncludes(user?.role, 'منسق') || isDeptAdmin);
 
   useEffect(() => {
     let unsubscribeRbac: ReturnType<typeof onSnapshot> | undefined;
@@ -345,13 +352,13 @@ export default function Dashboard() {
     setLocalError(null);
     try {
       const userRoleFullStr = user?.role || '';
-      const isGlobal = userRoleFullStr === 'Super Admin' || user?.empId === '8842' || user?.email === 'blurship@gmail.com' || userRoleFullStr.includes('مدير إدارة') || userRoleFullStr === 'مدير';
-      const isDeptAdminOrSupervisor = userRoleFullStr.includes('وحدة إدارية') || userRoleFullStr.includes('مراقب') || userRoleFullStr.includes('رئيس قسم');
+      const isGlobal = userRoleFullStr === 'Super Admin' || user?.empId === '8842' || user?.email === 'blurship@gmail.com' || safeIncludes(userRoleFullStr, 'مدير إدارة') || userRoleFullStr === 'مدير';
+      const isDeptAdminOrSupervisor = safeIncludes(userRoleFullStr, 'وحدة إدارية') || safeIncludes(userRoleFullStr, 'مراقب') || safeIncludes(userRoleFullStr, 'رئيس قسم');
       
       let roleDeptKeyword = '';
-      if (userRoleFullStr.includes('مصفا')) roleDeptKeyword = 'المصفاة';
-      else if (userRoleFullStr.includes('ميثانول')) roleDeptKeyword = 'الميثانول';
-      else if (userRoleFullStr.includes('غاز')) roleDeptKeyword = 'معمل الغاز';
+      if (safeIncludes(userRoleFullStr, 'مصفا')) roleDeptKeyword = 'المصفاة';
+      else if (safeIncludes(userRoleFullStr, 'ميثانول')) roleDeptKeyword = 'الميثانول';
+      else if (safeIncludes(userRoleFullStr, 'غاز')) roleDeptKeyword = 'معمل الغاز';
 
       const userSection = user?.section || roleDeptKeyword || '';
 

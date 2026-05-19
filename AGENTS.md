@@ -56,3 +56,15 @@ To ensure consistency and prevent future regressions, all AI interactions must a
 **RULE 9: ASYNC SEARCH & USER DELEGATION**
 - *Context:* Because not all employees are loaded into memory initially, components that allow selecting an employee (like role delegation or form entry) must support asynchronous searching.
 - *Mandate:* You MUST consult `/docs/USER_DELEGATION_RULES.md` when updating `UserProfileModal.tsx`, Async VLOOKUP in forms, or any component needing to fetch employees that aren't loaded in the local state. Always cache asynchronously selected items to maintain UI state after the search term is cleared.
+
+**RULE 10: NOTIFICATIONS & BROADCASTS TIERED VISIBILITY**
+- *Context:* The Smart Announcement System allows managers and administrators to broadcast messages to either completely public audiences ('الجميع') or specific departments.
+- *Mandate:* NEVER assume an announcement made to a specific audience restricts its *Visibility to its Creator or Global Admins*. The filtering logic (`activeAnnouncements`) MUST always include `a.createdBy === user?.empName` and explicit `isSysAdmin || isManager` checks to bypass target audience restrictions, ensuring creators can always view, edit, or delete their own targeted broadcasts.
+
+**RULE 11: ACCOUNT PASSWORD RESETS & FIREBASE ADMIN AUTH**
+- *Context:* Admin password resets require server-side elevation via `firebase-admin/auth`. Using frontend client SDKs fails due to permissions.
+- *Mandate:* ALWAYS use `getAuth()` from `import { getAuth } from "firebase-admin/auth"` inside `server.ts` to execute `getUserByEmail()`, `updateUser()`, or `createUser()`. NEVER use `admin.auth()` because it throws `TypeError: admin.auth is not a function` in the latest modular Firebase Admin SDK versions.
+
+**RULE 12: PDF & FILE PREVIEW ARCHITECTURE**
+- *Context:* File previews, especially PDF generation/rendering and blob handling, are heavily restricted by browser CORS, memory ceilings, and frame isolation.
+- *Mandate:* You MUST route file preview rendering, downloading, and PDF conversion exclusively through the backend API endpoints in `server.ts` (e.g., `/api/graph/proxy-pdf`, `/api/render-page`). NEVER attempt to render complex Word/PDF documents entirely client-side using pure JavaScript libraries without robust backend proxying.

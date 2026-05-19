@@ -693,11 +693,11 @@ export default function AppraisalsTab({ isGlobalAdmin, userSection }: { isGlobal
                     <td className="p-4 text-white font-bold">{arch.EmpName}</td>
                     <td className="p-4 text-slate-300">{arch.EmpJob}</td>
                     <td className="p-4 text-center text-slate-300">{arch.year}</td>
-                    <td className="p-4 text-center font-black text-[#fbbf24]">
+                    <td className="p-4 text-center font-black text-2xl text-[#fbbf24]">
                       {Number(arch.finalTotalScore || 0).toFixed(1)}
                     </td>
                     <td className="p-4 text-center">
-                      <span className="bg-[#fbbf24]/20 text-[#fbbf24] px-3 py-1 rounded-full text-xs font-bold">
+                      <span className="bg-[#fbbf24]/20 text-[#fbbf24] px-4 py-1.5 rounded-full text-sm font-bold">
                         {arch.finalRating}
                       </span>
                     </td>
@@ -868,20 +868,20 @@ export default function AppraisalsTab({ isGlobalAdmin, userSection }: { isGlobal
               const avg = calculatedCriteriaAverages[crit.name] || 0;
               return (
                 <tr key={idx} className="hover:bg-white/5 transition-colors">
-                  <td className="p-4 text-white font-medium">{crit.name} <span className="text-xs text-slate-500 block">مرجح: {crit.maxScore}</span></td>
+                  <td className="p-4 text-white font-medium">{crit.name} <span className="text-sm font-bold text-slate-400 block mt-1">الدرجة القصوى: <span className="text-lg text-amber-500">{crit.maxScore}</span></span></td>
                   {supervisors.map(s => (
                     <td key={s.id} className="p-4">
                       <input 
                         type="number"
                         min="0"
-                        className="w-full bg-black/20 border border-white/10 rounded-lg p-2 text-center text-white focus:border-[#38bdf8] outline-none"
+                        className="w-full bg-black/20 border border-white/10 rounded-lg p-2.5 text-center text-white font-bold text-xl focus:border-[#38bdf8] outline-none shadow-inner"
                         value={scores[idx]?.[s.id] ?? ''}
                         onChange={(e) => handleScoreChange(idx, s.id, e.target.value, crit.maxScore)}
                         max={crit.maxScore}
                       />
                     </td>
                   ))}
-                  <td className="p-4 text-center font-bold text-[#38bdf8] bg-[#38bdf8]/5">
+                  <td className="p-4 text-center font-black text-2xl text-[#38bdf8] bg-[#38bdf8]/5">
                     {avg.toFixed(1)}
                   </td>
                 </tr>

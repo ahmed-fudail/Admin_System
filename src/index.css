@@ -60,6 +60,22 @@
     color: var(--text-dim) !important;
   }
 
+  .light-theme [class*="text-[#fbbf24]"], .light-theme [class*="text-amber-"], .light-theme [class*="text-yellow-"] {
+    color: #b45309 !important;
+  }
+
+  .light-theme [class*="text-[#38bdf8]"], .light-theme [class*="text-sky-"], .light-theme [class*="text-blue-"] {
+    color: #0284c7 !important;
+  }
+
+  .light-theme [class*="text-emerald-"], .light-theme [class*="text-[#34d399]"] {
+    color: #0f766e !important;
+  }
+
+  .light-theme [class*="text-red-"] {
+    color: #b91c1c !important;
+  }
+
   .light-theme [class*="border-white/"], .light-theme [class*="border-[rgba(148,163,184,"] {
     border-color: var(--border) !important;
   }
