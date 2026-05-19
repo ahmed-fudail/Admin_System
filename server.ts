@@ -4,8 +4,12 @@ import path from "path";
 import * as dotenv from 'dotenv';
 import cors from 'cors';
 import multer from 'multer';
-import { createCanvas, Canvas, Image } from 'canvas';
 import * as pdfjsLib from 'pdfjs-dist/legacy/build/pdf.js';
+import { createRequire } from 'module';
+
+const require = createRequire(import.meta.url);
+const canvasReq = require('canvas');
+const { createCanvas, Canvas, Image } = canvasReq;
 
 // Fix for Node.js Canvas in pdfjs-dist
 (global as any).Canvas = Canvas;
@@ -398,12 +402,12 @@ async function startServer() {
       const uint8Array  = new Uint8Array(arrayBuffer);
 
       // 2. Load PDF with pdfjs-dist (Node.js mode)
-      const pdfjsPath = path.dirname(require.resolve('pdfjs-dist/package.json'));
+      const pdfjsPath = './node_modules/pdfjs-dist';
       const loadingTask = getDocFn({
         data:                uint8Array,
-        cMapUrl:             path.join(pdfjsPath, 'cmaps/'),
+        cMapUrl:             pdfjsPath + '/cmaps/',
         cMapPacked:          true,
-        standardFontDataUrl: path.join(pdfjsPath, 'standard_fonts/'),
+        standardFontDataUrl: pdfjsPath + '/standard_fonts/',
         fontExtraProperties: true,
         disableFontFace:     true, // Force path rendering on server
         disableCreateImageBitmap: true,
