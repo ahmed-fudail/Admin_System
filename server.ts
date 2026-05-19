@@ -4,8 +4,13 @@ import path from "path";
 import * as dotenv from 'dotenv';
 import cors from 'cors';
 import multer from 'multer';
-import { createCanvas } from 'canvas';
+import { createCanvas, Canvas, Image } from 'canvas';
 import * as pdfjsLib from 'pdfjs-dist/legacy/build/pdf.js';
+
+// Fix for Node.js Canvas in pdfjs-dist
+(global as any).Canvas = Canvas;
+(global as any).Image = Image;
+(global as any).createCanvas = createCanvas;
 
 // Custom canvas factory for Node.js
 class NodeCanvasFactory {
@@ -393,13 +398,16 @@ async function startServer() {
       const uint8Array  = new Uint8Array(arrayBuffer);
 
       // 2. Load PDF with pdfjs-dist (Node.js mode)
+      const pdfjsPath = path.dirname(require.resolve('pdfjs-dist/package.json'));
       const loadingTask = getDocFn({
         data:                uint8Array,
-        cMapUrl:             './node_modules/pdfjs-dist/cmaps/',
+        cMapUrl:             path.join(pdfjsPath, 'cmaps/'),
         cMapPacked:          true,
-        standardFontDataUrl: './node_modules/pdfjs-dist/standard_fonts/',
+        standardFontDataUrl: path.join(pdfjsPath, 'standard_fonts/'),
         fontExtraProperties: true,
         disableFontFace:     true, // Force path rendering on server
+        disableCreateImageBitmap: true,
+        isEvalSupported:     false,
       });
 
       const pdf        = await loadingTask.promise;
