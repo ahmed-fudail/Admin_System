@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { signInWithEmailAndPassword, createUserWithEmailAndPassword } from 'firebase/auth';
 import { auth, db } from '../lib/firebase';
 import { doc, setDoc, getDoc } from 'firebase/firestore';
-import { Shield, User, Lock, AlertCircle, Database, CheckCircle2, Eye, EyeOff, Send, X } from 'lucide-react';
+import { User, Lock, AlertCircle, Database, CheckCircle2, Eye, EyeOff, Send, X } from 'lucide-react';
 import { useAuthStore } from '../store/authStore';
 import { addDoc, collection, serverTimestamp } from 'firebase/firestore';
 
@@ -197,9 +197,7 @@ export default function Login() {
         <div className="absolute top-0 left-0 w-full h-1 bg-[#38bdf8]"></div>
         
         <div className="text-center mb-8">
-          <div className="inline-flex items-center justify-center w-16 h-16 bg-[#38bdf8]/10 rounded-xl mb-4 border border-[#38bdf8]/20">
-            <Shield className="w-8 h-8 text-[#38bdf8]" />
-          </div>
+          <img src="/soc-logo.png" alt="Sirte Oil Company Logo" className="w-20 h-20 object-contain mx-auto mb-4" />
           <h1 className="text-3xl font-black text-white tracking-tight italic">SirteFlow</h1>
           <p className="text-slate-400 mt-2 text-xs uppercase tracking-widest font-mono">منظومة الإدارة الرقمية لعمليات التصنيع • SOC</p>
         </div>
