@@ -223,7 +223,8 @@ export default function Dashboard() {
   const isGlobalAdmin = safeIncludes(user?.role, 'Super Admin') || user?.empId === '8842' || user?.email === 'blurship@gmail.com' || safeIncludes(user?.role, 'مدير');
   const isDeptAdmin = safeIncludes(user?.role, 'department_admin') || safeIncludes(user?.role, 'وحدة إدارية') || safeIncludes(user?.role, 'رئيس قسم');
   const isDeptSupervisor = safeIncludes(user?.role, 'department_supervisor') || safeIncludes(user?.role, 'مراقب');
-  const isEmployee = typeof user?.role === 'string' ? user?.role === 'موظف' : (Array.isArray(user?.role) && user.role.length === 1 && user.role[0] === 'موظف');
+  const safeRole: any = user?.role;
+  const isEmployee = typeof safeRole === 'string' ? safeRole === 'موظف' : (Array.isArray(safeRole) && safeRole.length === 1 && safeRole[0] === 'موظف');
 
   const checkAccess = (moduleKey: string, defaultAccess: boolean) => {
     if (isGlobalAdmin) return true;

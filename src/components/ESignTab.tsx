@@ -3,7 +3,7 @@ import { db, app } from '../lib/firebase';
 import { collection, query, where, onSnapshot, doc, updateDoc, serverTimestamp, setDoc, deleteDoc } from 'firebase/firestore';
 import { useAuthStore } from '../store/authStore';
 import { handleFirestoreError, OperationType } from '../lib/firestore-errors';
-import { UploadCloud, FileText, CheckCircle, Clock, Search, Link as LinkIcon, RotateCcw, Mail } from 'lucide-react';
+import { UploadCloud, FileText, CheckCircle, Clock, Search, Link as LinkIcon, RotateCcw, Mail, X, ZoomIn, ZoomOut, Save } from 'lucide-react';
 import { uploadEmployeePDF, uploadPDFToOneDrive, getGraphToken } from '../services/oneDriveService';
 
 import { PDFDocument } from 'pdf-lib';
@@ -395,7 +395,6 @@ export default function ESignTab(_props: ESignTabProps) {
 }
 
 // Subcomponents: PDFSignerView, PDFViewer, DroppablePageOverlay, SignaturePalette
-import { X, ZoomIn, ZoomOut, Save } from 'lucide-react';
 
 function PDFSignerView({ request, onClose }: { request: UnstructuredRequest, onClose: () => void }) {
   const [numPages, setNumPages] = useState<number>(1);
