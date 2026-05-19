@@ -229,7 +229,7 @@ export default function ManagerApprovalsTab({ isGlobalAdmin }: { isGlobalAdmin?:
         bytes[i] = binaryString.charCodeAt(i);
       }
 
-      let finalBlob: Blob;
+      let finalBlob = new Blob();
       const isExcel = template.name?.toLowerCase().endsWith('.xlsx');
 
       if (isExcel) {
@@ -243,23 +243,30 @@ export default function ManagerApprovalsTab({ isGlobalAdmin }: { isGlobalAdmin?:
           
           if (/^[A-Z]+[0-9]+$/i.test(ref)) {
             try {
+              let parsedVal = val;
+              if (typeof val === 'string' && val.trim() !== '') {
+                const isNum = /^[0-9]+(\.[0-9]+)?$/.test(val.trim());
+                if (isNum) parsedVal = Number(val);
+              }
               const cell = worksheet.getCell(ref);
-              if (cell) cell.value = val;
+              if (cell) cell.value = parsedVal;
             } catch (e) {
               console.warn(`Could not set cell ${ref}`, e);
             }
           }
         });
 
+        if (workbook.calcProperties) {
+          workbook.calcProperties.fullCalcOnLoad = true;
+        }
+
         // Insert signature if available
-        if (req.data.SignerSignatureBase64 && req.data.SignerSignatureBase64.includes('base64,')) {
+        if (req.data.SignerSignatureBase64 && typeof req.data.SignerSignatureBase64 === "string" && req.data.SignerSignatureBase64.includes('base64,')) {
            try {
               const imageId = workbook.addImage({
                 base64: req.data.SignerSignatureBase64.split(',')[1],
                 extension: 'png',
               });
-              // Hardcoded signature cell for some forms, or we look for a marker. 
-              // Standard for TravelForm is around T33 (col 19, row 32)
               worksheet.addImage(imageId, {
                 tl: { col: 19, row: 32 },
                 ext: { width: 140, height: 60 }
@@ -270,97 +277,189 @@ export default function ManagerApprovalsTab({ isGlobalAdmin }: { isGlobalAdmin?:
         const buf = await workbook.xlsx.writeBuffer();
         finalBlob = new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
       } else {
-        // DOCX Bookmark approach
+        const PizZip = (await import('pizzip')).default;
         const zip = new PizZip(bytes.buffer);
-        
-        // Precompute case-insensitive map in case bookmarks differ in case
-        const lowerVals: Record<string, any> = {};
-        Object.keys(req.data).forEach(k => {
-          const val = req.data[k];
-          if (k.includes(' ')) {
-            const keys = k.split(' ');
-            const segments = (typeof val === 'string' ? val : String(val || "")).split('-');
-            keys.forEach((subKey, idx) => {
-              lowerVals[subKey.toLowerCase()] = segments[idx] || "";
-            });
-          } else {
-            lowerVals[k.toLowerCase()] = val;
-          }
-        });
-        
-        let imageCounter = 1;
+        const engine = template.mappingEngine || 'bookmarks';
 
-        Object.keys(zip.files).forEach(path => {
-          if (!path.endsWith('.xml')) return;
-          let xml = zip.files[path].asText();
+        if (engine === 'tags') {
+          const Docxtemplater = (await import('docxtemplater')).default;
+          const ImageModule = (await import('docxtemplater-image-module-free')).default;
           
-          const startRegex = /<w:bookmarkStart[^>]*w:name="([^"]+)"[^>]*\/>/g;
-          const endRegex = /<w:bookmarkEnd[^>]*\/>/g;
-          
-          const replacements: any[] = [];
-          let match;
-          while ((match = startRegex.exec(xml)) !== null) {
-            const bName = match[1].toLowerCase();
-            const val = lowerVals[bName];
-            if (val === undefined || val === null || val === '') continue;
+          const imageBase64ToArrayBuffer = (base64: string) => {
+            const binaryString = window.atob(base64.replace(/^data:image\/(png|jpg|jpeg);base64,/, ""));
+            const len = binaryString.length;
+            const bytesArray = new Uint8Array(len);
+            for (let i = 0; i < len; i++) {
+                bytesArray[i] = binaryString.charCodeAt(i);
+            }
+            return bytesArray.buffer;
+          };
 
-            endRegex.lastIndex = startRegex.lastIndex;
-            const endMatch = endRegex.exec(xml);
-            if (endMatch) {
-              const isSignature = typeof val === "string" && val.startsWith("data:image/");
-              if (isSignature) {
+          const imageOptions = {
+              centered: false,
+              getImage: function(tagValue: any) {
+                  if (!tagValue || typeof tagValue !== 'string' || !tagValue.includes("base64,")) {
+                      return new ArrayBuffer(0); 
+                  }
                   try {
-                    const base64Data = val.includes(",") ? val.split(",")[1] : val;
-                    const rId = `rIdSig${imageCounter++}_${Math.floor(Math.random() * 10000)}`;
-                    const imgPath = `word/media/image_sig_${rId}.png`;
+                      return imageBase64ToArrayBuffer(tagValue);
+                  } catch (e) {
+                      return new ArrayBuffer(0);
+                  }
+              },
+              getSize: function(img: any, tagValue: any, tagName: any) {
+                  return [150, 50]; 
+              }
+          };
+          
+          const imageModule = new ImageModule(imageOptions);
 
-                    zip.file(imgPath, base64Data, { base64: true });
+          const finalPayload: Record<string, any> = {};
+          Object.keys(req.data).forEach((k) => {
+            const rawData = req.data[k];
+            let rawValue = String(rawData || '');
+            
+            if (rawValue.match(/^\d{4}-\d{2}-\d{2}$/)) {
+                const parts = rawValue.split('-');
+                rawValue = `${parts[2]}/${parts[1]}/${parts[0]}`;
+            }
 
-                    const relsPath = path.includes("/")
-                      ? path.substring(0, path.lastIndexOf("/")) + "/_rels/" + path.substring(path.lastIndexOf("/") + 1) + ".rels"
-                      : "word/_rels/document.xml.rels";
+            if (k.includes('=')) {
+              const pairs = k.trim().split(/\s+/);
+              let selectedValues: string[] = [];
+              if (Array.isArray(rawData)) {
+                selectedValues = rawData.map(v => String(v).trim());
+              } else if (rawData && typeof rawData === 'object') {
+                selectedValues = Object.entries(rawData)
+                  .filter(([_, isChecked]) => isChecked === true)
+                  .map(([key]) => key.trim());
+              } else if (typeof rawData === 'string') {
+                selectedValues = rawData.split(',').map(v => v.trim());
+              } else if (rawData) {
+                selectedValues = [String(rawData).trim()];
+              }
 
-                    if (zip.files[relsPath]) {
-                      let relsXml = zip.files[relsPath].asText();
-                      if (!relsXml.includes(rId)) {
-                        relsXml = relsXml.replace(
-                          "</Relationships>",
-                          `<Relationship Id="${rId}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/image_sig_${rId}.png"/></Relationships>`,
-                        );
-                        zip.file(relsPath, relsXml);
+              pairs.forEach(pair => {
+                const [placeholder, triggerValue] = pair.split('=');
+                if (placeholder && triggerValue) {
+                  const cleanTrigger = triggerValue.replace(/_/g, ' ').trim();
+                  const isSelected = selectedValues.some(val => val === cleanTrigger || val.includes(cleanTrigger));
+                  finalPayload[placeholder.trim()] = isSelected ? '☒' : '☐';
+                }
+              });
+            } else if (k.includes(' ')) {
+              const keys = k.trim().split(/\s+/);
+              const segments = rawValue.split('-');
+              keys.forEach((subKey, idx) => {
+                finalPayload[subKey] = (segments[idx] !== undefined && segments[idx] !== null) ? String(segments[idx]) : "";
+              });
+            } else {
+              finalPayload[k] = rawValue;
+            }
+          });
+
+          try {
+            const doc = new Docxtemplater(zip, {
+              paragraphLoop: true,
+              linebreaks: true,
+              delimiters: { start: '{', end: '}' },
+              modules: [imageModule]
+            });
+            
+            doc.render(finalPayload);
+          } catch (err: any) {
+            console.warn("Docxtemplater parsing error:", err);
+          }
+        } else {
+          // DOCX Bookmark approach
+          const lowerVals: Record<string, any> = {};
+          Object.keys(req.data).forEach(k => {
+            const val = req.data[k];
+            if (k.includes(' ')) {
+              const keys = k.split(' ');
+              const segments = (typeof val === 'string' ? val : String(val || "")).split('-');
+              keys.forEach((subKey, idx) => {
+                lowerVals[subKey.toLowerCase()] = segments[idx] || "";
+              });
+            } else {
+              lowerVals[k.toLowerCase()] = val;
+            }
+          });
+          
+          let imageCounter = 1;
+
+          Object.keys(zip.files).forEach(path => {
+            if (!path.endsWith('.xml')) return;
+            let xml = zip.files[path].asText();
+            
+            const startRegex = /<w:bookmarkStart[^>]*w:name="([^"]+)"[^>]*\/>/g;
+            const endRegex = /<w:bookmarkEnd[^>]*\/>/g;
+            
+            const replacements: any[] = [];
+            let match;
+            while ((match = startRegex.exec(xml)) !== null) {
+              const bName = match[1].toLowerCase();
+              const val = lowerVals[bName];
+              if (val === undefined || val === null || val === '') continue;
+
+              endRegex.lastIndex = startRegex.lastIndex;
+              const endMatch = endRegex.exec(xml);
+              if (endMatch) {
+                const isSignature = typeof val === "string" && val.startsWith("data:image/");
+                if (isSignature) {
+                    try {
+                      const base64Data = val.includes(",") ? val.split(",")[1] : val;
+                      const rId = `rIdSig${imageCounter++}_${Math.floor(Math.random() * 10000)}`;
+                      const imgPath = `word/media/image_sig_${rId}.png`;
+
+                      zip.file(imgPath, base64Data, { base64: true });
+
+                      const relsPath = path.includes("/")
+                        ? path.substring(0, path.lastIndexOf("/")) + "/_rels/" + path.substring(path.lastIndexOf("/") + 1) + ".rels"
+                        : "word/_rels/document.xml.rels";
+
+                      if (zip.files[relsPath]) {
+                        let relsXml = zip.files[relsPath].asText();
+                        if (!relsXml.includes(rId)) {
+                          relsXml = relsXml.replace(
+                            "</Relationships>",
+                            `<Relationship Id="${rId}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/image_sig_${rId}.png"/></Relationships>`,
+                          );
+                          zip.file(relsPath, relsXml);
+                        }
                       }
+
+                      const drawingXml = `<w:r><w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0"><wp:extent cx="1524000" cy="762000"/><wp:effectExtent l="0" t="0" r="0" b="0"/><wp:docPr id="${imageCounter * 1000}" name="Signature ${imageCounter}"/><wp:cNvGraphicFramePr><a:graphicFrameLocks xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" noChangeAspect="1"/></wp:cNvGraphicFramePr><a:graphic xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:nvPicPr><pic:cNvPr id="${imageCounter * 1000}" name="Signature ${imageCounter}"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="${rId}" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:ext cx="1524000" cy="762000"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r>`;
+
+                      replacements.push({
+                        start: match.index + match[0].length,
+                        end: endMatch.index,
+                        text: drawingXml,
+                      });
+                    } catch(e) {
+                        replacements.push({
+                            start: match.index + match[0].length,
+                            end: endMatch.index,
+                            text: `<w:r><w:rPr><w:rFonts w:ascii="Arial" w:hAnsi="Arial"/><w:lang w:val="ar-SA"/></w:rPr><w:t></w:t></w:r>`
+                        });
                     }
-
-                    const drawingXml = `<w:r><w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0"><wp:extent cx="1524000" cy="762000"/><wp:effectExtent l="0" t="0" r="0" b="0"/><wp:docPr id="${imageCounter * 1000}" name="Signature ${imageCounter}"/><wp:cNvGraphicFramePr><a:graphicFrameLocks xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" noChangeAspect="1"/></wp:cNvGraphicFramePr><a:graphic xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:nvPicPr><pic:cNvPr id="${imageCounter * 1000}" name="Signature ${imageCounter}"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="${rId}" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:ext cx="1524000" cy="762000"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r>`;
-
+                } else {
                     replacements.push({
                       start: match.index + match[0].length,
                       end: endMatch.index,
-                      text: drawingXml,
+                      text: `<w:r><w:rPr><w:rFonts w:ascii="Arial" w:hAnsi="Arial"/><w:lang w:val="ar-SA"/></w:rPr><w:t>${val}</w:t></w:r>`
                     });
-                  } catch(e) {
-                      replacements.push({
-                          start: match.index + match[0].length,
-                          end: endMatch.index,
-                          text: `<w:r><w:rPr><w:rFonts w:ascii="Arial" w:hAnsi="Arial"/><w:lang w:val="ar-SA"/></w:rPr><w:t></w:t></w:r>`
-                      });
-                  }
-              } else {
-                  replacements.push({
-                    start: match.index + match[0].length,
-                    end: endMatch.index,
-                    text: `<w:r><w:rPr><w:rFonts w:ascii="Arial" w:hAnsi="Arial"/><w:lang w:val="ar-SA"/></w:rPr><w:t>${val}</w:t></w:r>`
-                  });
+                }
               }
             }
-          }
 
-          for (let j = replacements.length - 1; j >= 0; j--) {
-            const r = replacements[j];
-            xml = xml.slice(0, r.start) + r.text + xml.slice(r.end);
-          }
-          zip.file(path, xml);
-        });
+            for (let j = replacements.length - 1; j >= 0; j--) {
+              const r = replacements[j];
+              xml = xml.slice(0, r.start) + r.text + xml.slice(r.end);
+            }
+            zip.file(path, xml);
+          });
+        }
         
         finalBlob = zip.generate({ 
           type: 'blob', 

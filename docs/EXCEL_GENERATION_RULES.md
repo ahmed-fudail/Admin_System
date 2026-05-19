@@ -18,6 +18,17 @@ JavaScript
 const raw = String(val).replace(/[٠-٩]/g, d => d.charCodeAt(0) - 1632).trim();
 const num = parseFloat(raw);
 
+## 2.5 Data Visibility & Number Injection (Critical)
+When generating or downloading an Excel file (`.xlsx`) via ExcelJS, you MUST strictly adhere to the following or the file will download **empty or with 0 in formulas**:
+- **Type Casting:** If a string is strictly numeric, parse it using `Number(val)` before setting `cell.value = val`. Text must remain strings.
+- **Calc Properties:** You MUST force Excel to recalculate upon opening the file using:
+```javascript
+if (workbook.calcProperties) {
+   workbook.calcProperties.fullCalcOnLoad = true;
+}
+```
+If you forget `fullCalcOnLoad`, the generated Excel formulas will display `0` or `#VALUE!` and values might appear completely wiped out.
+
 3. Fixed Template Cells (The "Do Not Guess" Rule)
 Official administrative templates have strictly fixed boxes for totals. They do NOT dynamically slide up or down based on array length.
 
@@ -28,4 +39,7 @@ AI DIRECTIVE FOR FUTURE TEMPLATES: If the user asks you to implement a new Excel
 4. State Management & Data Leakage
 Rule: When switching employees, setFormValues({}) must be cleared instantly to prevent data leakage.
 
-Priority Rule: Firestore customProfileData > LocalStorage Pins > "".
+## 5. Signature Image Injection in Excel
+When rendering `.xlsx` files that require a signature from a form request, developers must safely parse the base64 payload.
+- **Rule:** The signature field (e.g., `SignerSignatureBase64`) must be strictly checked (`typeof req.data.SignerSignatureBase64 === "string"` and `.includes('base64,')`) to prevent `split` crashes.
+- **Rule:** Use `workbook.addImage` and `worksheet.addImage` with hardcoded coordinate locations (`tl: { col: X, row: Y }`) unless explicit dynamic markers exist.

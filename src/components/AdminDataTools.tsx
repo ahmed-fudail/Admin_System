@@ -54,6 +54,8 @@ import TravelForm from "./forms/TravelForm";
 
 import html2pdf from "html2pdf.js";
 import ExportFormatModal, { ExportFormat } from "./ExportFormatModal";
+import DatabaseBackupButton from "./DatabaseBackupButton";
+import DatabaseImportButton from "./DatabaseImportButton";
 
 export interface TemplateField {
   id: string;
@@ -1194,18 +1196,27 @@ export default function AdminDataTools({
         else if (safeIncludes(userRoleFullStr, "غاز")) roleDeptKeyword = "معمل الغاز";
         const userSection = user?.section || roleDeptKeyword || "";
 
-        const sectionKeys = ["القسم", "الإدارة", "EmpSection", "EmpDept", "الإدارة/القسم"];
-        const sectionKey = sectionKeys.find(k => safeIncludes(headers, k));
+        const sectionKeys = ["القسم", "الإدارة", "EmpSection", "EmpDept", "الإدارة/القسم", "Department"];
+        const sectionKey = sectionKeys.find(k => headers.includes(k));
 
         if (sectionKey) {
-          const hasInvalidSection = json.some(row => {
-            const rowSection = String(row[sectionKey] || "").trim();
-            // Allow empty or exact match
-            return rowSection !== "" && rowSection !== userSection;
+          const cleanUserSection = String(userSection).trim().replace(/\s+/g, ' ');
+          
+          const invalidRows = json.filter(row => {
+            const rawSection = String(row[sectionKey] || "");
+            const rowSection = rawSection.trim().replace(/\s+/g, ' ');
+            
+            if (rowSection === "") return false; // Allow empty
+            if (cleanUserSection === "") return false; // If we couldn't determine their section, we can't restrict
+
+            // It's valid if it matches exactly or includes the keyword
+            const isMatch = rowSection === cleanUserSection || rowSection.includes(cleanUserSection);
+            return !isMatch;
           });
 
-          if (hasInvalidSection) {
-            throw new Error(`عفواً، تم إيقاف العملية. الملف يحتوي على بيانات تخص أقسام أخرى. صلاحياتك تقتصر على تحديث بيانات قسم: ${userSection}`);
+          if (invalidRows.length > 0) {
+            const exampleInvalid = invalidRows[0][sectionKey];
+            throw new Error(`عفواً، تم إيقاف العملية. الملف يحتوي على بيانات تخص أقسام أخرى (مثل: ${exampleInvalid}). صلاحياتك تقتصر على تحديث بيانات قسم: ${userSection}`);
           }
         }
       }
@@ -2711,6 +2722,10 @@ export default function AdminDataTools({
               </div>
             </div>
 
+            <div className="mt-8 space-y-4">
+              <DatabaseBackupButton onStatusChange={setStatus} />
+              <DatabaseImportButton onStatusChange={setStatus} />
+            </div>
           </div>
         </div>
       )}
@@ -3418,8 +3433,61 @@ export default function AdminDataTools({
                         <input
                           type={field.type === "number" ? "number" : "text"}
                           value={dynamicFieldValues[field.id] || ""}
-                          onChange={(e) => {
-                            updateDynamicFieldValue(field, e.target.value);
+                          onChange={async (e) => {
+                            const val = e.target.value;
+                            updateDynamicFieldValue(field, val);
+                            
+                            if (field.id === 'EmpID' || field.id === 'رقم_التوظيف' || field.id === 'رقم التوظيف') {
+                              const searchVal = String(val).trim();
+                              if (!searchVal || searchVal.length < 2) return;
+                              
+                              let matchedEmployee = employees?.find((emp: any) => 
+                                String(emp.EmpID).trim() === searchVal || 
+                                String(emp.id).trim() === searchVal ||
+                                String(emp.employee_id).trim() === searchVal
+                              );
+
+                              if (!matchedEmployee) {
+                                try {
+                                  // Try direct document ID lookup first
+                                  const empDoc = await getDoc(doc(db, "employees", searchVal));
+                                  if (empDoc.exists()) {
+                                    matchedEmployee = { id: empDoc.id, ...empDoc.data() };
+                                  } else {
+                                    // Fallback to query
+                                    const q = query(collection(db, "employees"), where("EmpID", "==", searchVal), limit(1));
+                                    const qSnap = await getDocs(q);
+                                    if (!qSnap.empty) {
+                                      matchedEmployee = { id: qSnap.docs[0].id, ...qSnap.docs[0].data() };
+                                    }
+                                  }
+                                } catch (err) {
+                                  console.error("[VLOOKUP] Async fetch failed:", err);
+                                }
+                              }
+                              
+                              setDynamicFieldValues((prev) => {
+                                // check if the input is still what we searched for
+                                if (prev[field.id] !== val) return prev;
+
+                                const nextVals = { ...prev };
+                                // Find name and title fields
+                                const nameField = dynamicFields.find(f => f.id === 'EmpName' || f.id === 'الاسم' || f.id === 'الاسم الرباعي');
+                                const titleField = dynamicFields.find(f => f.id === 'EmpJobTitle' || f.id === 'المسمى الوظيفي' || f.id === 'الوظيفة');
+                                const sectionField = dynamicFields.find(f => f.id === 'EmpSection' || f.id === 'القسم');
+                                
+                                if (matchedEmployee) {
+                                  if (nameField) nextVals[nameField.id] = matchedEmployee.EmpName || matchedEmployee.name || '';
+                                  if (titleField) nextVals[titleField.id] = matchedEmployee.EmpJobTitle || matchedEmployee.JobTitle || '';
+                                  if (sectionField) nextVals[sectionField.id] = matchedEmployee.EmpSection || matchedEmployee.Section || '';
+                                } else {
+                                  if (nameField) nextVals[nameField.id] = '';
+                                  if (titleField) nextVals[titleField.id] = '';
+                                  if (sectionField) nextVals[sectionField.id] = '';
+                                }
+                                return nextVals;
+                              });
+                            }
                           }}
                           className="w-full bg-black/40 border border-[#fbbf24]/20 rounded-lg py-2.5 px-3 text-[11px] outline-none focus:border-[#fbbf24] text-[#f8fafc]"
                           placeholder={`أدخل ${field.label} هنا...`}

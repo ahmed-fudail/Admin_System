@@ -52,3 +52,7 @@ To ensure consistency and prevent future regressions, all AI interactions must a
 **RULE 8: TRANSLATION MANAGER & DYNAMIC PROFILE FIELDS**
 - *Context:* The system requires the ability to flexibly hide or rename database fields purely via the Translation Dictionary, affecting how Employee Profiles and Dynamic Maps are rendered.
 - *Mandate:* You MUST consult and follow `/docs/TRANSLATION_MANAGER_RULES.md` for ANY changes to the dictionary, Employee Profile modals, or Admin Data Tools. Deleted or empty labels in the dictionary strictly cause those fields to be hidden across the system.
+
+**RULE 9: ASYNC SEARCH & USER DELEGATION**
+- *Context:* Because not all employees are loaded into memory initially, components that allow selecting an employee (like role delegation or form entry) must support asynchronous searching.
+- *Mandate:* You MUST consult `/docs/USER_DELEGATION_RULES.md` when updating `UserProfileModal.tsx`, Async VLOOKUP in forms, or any component needing to fetch employees that aren't loaded in the local state. Always cache asynchronously selected items to maintain UI state after the search term is cleared.

@@ -647,9 +647,9 @@ export default function AppraisalsTab({ isGlobalAdmin, userSection }: { isGlobal
               />
             </div>
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-              {filteredEmployees.map(emp => (
+              {filteredEmployees.map((emp, index) => (
                 <div 
-                  key={emp.EmpID} 
+                  key={`appraisal-emp-${emp.EmpID || emp.id || index}`} 
                   onClick={() => setSelectedEmp(emp)}
                   className="bg-black/20 border border-white/5 p-4 rounded-xl cursor-pointer hover:border-[#38bdf8]/50 hover:bg-[#38bdf8]/5 transition-all"
                 >

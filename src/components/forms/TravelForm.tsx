@@ -612,6 +612,10 @@ export default function TravelForm({ empId, isFillerOnly }: TravelFormProps) {
                   sheet.addImage(imageId, { tl: { col: 19, row: 32 }, ext: { width: 140, height: 60 } });
                 }
 
+                if (workbook.calcProperties) {
+                  workbook.calcProperties.fullCalcOnLoad = true;
+                }
+
                 const outBuffer = await workbook.xlsx.writeBuffer();
                 saveAs(new Blob([outBuffer]), `Form_${activeEmp.EmpName}.xlsx`);
               } catch (err: any) {

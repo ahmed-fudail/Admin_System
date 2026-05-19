@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { X, Save, UploadCloud, Trash2, CalendarClock, ChevronDown, Search, Mail } from 'lucide-react';
 import { db } from '../lib/firebase';
-import { doc, setDoc, collection, query, where, getDocs, updateDoc, deleteField } from 'firebase/firestore';
+import { doc, setDoc, collection, query, where, getDocs, updateDoc, deleteField, limit, getDoc } from 'firebase/firestore';
 import { useAuthStore } from '../store/authStore';
 import { Employee } from '../types';
 
@@ -16,6 +16,60 @@ export function UserProfileModal({ onClose, employees }: { onClose: () => void, 
   const [delegationExpiry, setDelegationExpiry] = useState('');
   const [isDelegationDropdownOpen, setIsDelegationDropdownOpen] = useState(false);
   const [delegationSearch, setDelegationSearch] = useState('');
+  const [asyncSearchResults, setAsyncSearchResults] = useState<Employee[]>([]);
+  const [cachedSelectedEmployees, setCachedSelectedEmployees] = useState<Employee[]>([]);
+  const [isSearching, setIsSearching] = useState(false);
+
+  useEffect(() => {
+    const searchVal = delegationSearch.trim();
+    if (!searchVal || searchVal.length < 2) {
+      setAsyncSearchResults([]);
+      return;
+    }
+
+    const isNumber = /^\d+$/.test(searchVal);
+    let isMounted = true;
+
+    const fetchAsyncItem = async () => {
+      setIsSearching(true);
+      const newResults: Employee[] = [];
+      try {
+        if (isNumber) {
+          const docSnap = await getDoc(doc(db, "employees", searchVal));
+          if (docSnap.exists()) {
+             const data = docSnap.data();
+             newResults.push({ id: docSnap.id, EmpID: data.EmpID || docSnap.id, EmpName: data.EmpName || data.name || '', ...data } as unknown as Employee);
+          } else {
+             const q = query(collection(db, "employees"), where("EmpID", "==", searchVal), limit(2));
+             const qSnap = await getDocs(q);
+             qSnap.forEach(d => {
+               const data = d.data();
+               newResults.push({ id: d.id, EmpID: data.EmpID || d.id, EmpName: data.EmpName || data.name || '', ...data } as unknown as Employee)
+             });
+          }
+        } else {
+          // If text search, try prefix search on EmpName
+          const qName = query(collection(db, "employees"), where("EmpName", ">=", searchVal), where("EmpName", "<=", searchVal + "\uf8ff"), limit(5));
+          const snap = await getDocs(qName);
+          snap.forEach(d => {
+               const data = d.data();
+               newResults.push({ id: d.id, EmpID: data.EmpID || d.id, EmpName: data.EmpName || data.name || '', ...data } as unknown as Employee)
+          });
+        }
+
+        if (isMounted) {
+          setAsyncSearchResults(newResults);
+        }
+      } catch (err) {
+        console.error("Async delegation search error:", err);
+      } finally {
+        if (isMounted) setIsSearching(false);
+      }
+    };
+    
+    const timeout = setTimeout(fetchAsyncItem, 600); // debounce
+    return () => { isMounted = false; clearTimeout(timeout); };
+  }, [delegationSearch]);
 
   // Power Automate Webhook
   const [webhookUrl, setWebhookUrl] = useState(() => localStorage.getItem(`sirteflow_webhook_${user?.empId}`) || '');
@@ -40,11 +94,23 @@ export function UserProfileModal({ onClose, employees }: { onClose: () => void, 
         const snapshot = await getDocs(q);
         if (!snapshot.empty) {
           const docData = snapshot.docs[0].data();
-          const targetUser = employees.find(e => String(e.EmpID) === String(snapshot.docs[0].id));
+          let targetUser = employees.find(e => String(e.EmpID) === String(snapshot.docs[0].id));
+          
+          if (!targetUser) {
+            try {
+              const empDoc = await getDoc(doc(db, "employees", String(snapshot.docs[0].id)));
+              if (empDoc.exists()) {
+                targetUser = { id: empDoc.id, ...empDoc.data() } as unknown as Employee;
+              }
+            } catch(e) {
+              console.error("Failed to fetch target user for delegation", e);
+            }
+          }
+
           setActiveDelegationTarget({
             id: snapshot.docs[0].id,
             ...docData,
-            EmpName: targetUser?.EmpName || 'موظف غير معروف'
+            EmpName: targetUser?.EmpName || targetUser?.name || 'موظف غير معروف'
           });
         }
       } catch (err) {
@@ -68,6 +134,19 @@ export function UserProfileModal({ onClose, employees }: { onClose: () => void, 
     if (isManager) return true;
     return String(e.EmpSection) === String(userSection);
   });
+
+  const combinedSelectable = [...selectableEmployees, ...asyncSearchResults, ...cachedSelectedEmployees].reduce((acc, curr) => {
+    if (String(curr.EmpID) === String(user.empId)) return acc; // Prevent self delegation
+    if (!acc.find(e => String(e.EmpID) === String(curr.EmpID))) {
+      acc.push(curr);
+    }
+    return acc;
+  }, [] as Employee[]);
+
+  const filteredComb = combinedSelectable.filter(e => 
+    (e.EmpName || '').toLowerCase().includes(delegationSearch.toLowerCase()) || 
+    String(e.EmpID).includes(delegationSearch)
+  );
 
   const handleRevokeDelegation = async () => {
     if (!activeDelegationTarget) return;
@@ -131,18 +210,26 @@ export function UserProfileModal({ onClose, employees }: { onClose: () => void, 
 
       // 2. Process Delegation if filled
       if (isManagerOrController && delegatedToEmpId && delegationExpiry) {
-        const targetEmp = employees.find(e => String(e.EmpID) === String(delegatedToEmpId));
+        const targetEmp = combinedSelectable.find(e => String(e.EmpID) === String(delegatedToEmpId));
         if (targetEmp) {
           const grantedRole = roleStr.indexOf('مدير') !== -1 ? 'مدير' : 'مراقب';
           
-          await setDoc(doc(db, 'system_roles', String(targetEmp.EmpID)), {
-            delegation: {
+          const newDelegation = {
               grantedByUid: String(user.empId),
               grantedByName: String(user.empName),
               grantedRole: String(grantedRole),
               expiresAt: String(delegationExpiry)
-            }
+          };
+
+          await setDoc(doc(db, 'system_roles', String(targetEmp.EmpID)), {
+            delegation: newDelegation
           }, { merge: true });
+
+          setActiveDelegationTarget({
+            id: String(targetEmp.EmpID),
+             EmpName: targetEmp.EmpName || 'موظف غير معروف',
+            delegation: newDelegation
+          });
         }
       }
 
@@ -268,7 +355,7 @@ export function UserProfileModal({ onClose, employees }: { onClose: () => void, 
                        <span className="truncate ml-2">
                          {delegatedToEmpId 
                            ? (() => {
-                               const emp = selectableEmployees.find(e => String(e.EmpID) === String(delegatedToEmpId));
+                               const emp = combinedSelectable.find(e => String(e.EmpID) === String(delegatedToEmpId));
                                return emp ? `${emp.EmpName} (${emp.EmpID})` : 'موظف غير معروف';
                              })()
                            : '-- اختر موظف --'
@@ -299,24 +386,33 @@ export function UserProfileModal({ onClose, employees }: { onClose: () => void, 
                             >
                                <X className="w-3 h-3" /> إلغاء الاختيار
                             </div>
-                            {selectableEmployees
-                              .filter(e => 
-                                (e.EmpName || '').toLowerCase().includes(delegationSearch.toLowerCase()) || 
-                                String(e.EmpID).includes(delegationSearch)
-                              )
-                              .map(emp => (
+                            {filteredComb
+                              .map((emp, index) => (
                                 <div 
-                                  key={emp.EmpID}
+                                  key={`delegate-${emp.EmpID || emp.id || index}`}
                                   className={`px-2 py-2 text-[10px] cursor-pointer rounded transition-colors ${String(emp.EmpID) === String(delegatedToEmpId) ? 'bg-[#38bdf8]/10 text-[#38bdf8]' : 'text-[#f8fafc] hover:bg-white/5'}`}
-                                  onClick={() => { setDelegatedToEmpId(emp.EmpID); setIsDelegationDropdownOpen(false); setDelegationSearch(''); }}
+                                  onClick={() => { 
+                                    setDelegatedToEmpId(emp.EmpID); 
+                                    setCachedSelectedEmployees(prev => {
+                                      if (!prev.find(e => String(e.EmpID) === String(emp.EmpID))) {
+                                        return [...prev, emp];
+                                      }
+                                      return prev;
+                                    });
+                                    setIsDelegationDropdownOpen(false); 
+                                    setDelegationSearch(''); 
+                                  }}
                                 >
                                   {emp.EmpName} <span className="text-[#94a3b8]">({emp.EmpID})</span>
                                   {isManager && <div className="text-[9px] text-[#94a3b8] mt-0.5">{emp.EmpSection}</div>}
                                 </div>
                               ))
                             }
-                            {selectableEmployees.filter(e => (e.EmpName || '').toLowerCase().includes(delegationSearch.toLowerCase()) || String(e.EmpID).includes(delegationSearch)).length === 0 && (
+                            {filteredComb.length === 0 && !isSearching && (
                               <div className="px-2 py-4 text-center text-[10px] text-[#94a3b8]">لا توجد نتائج</div>
+                            )}
+                            {isSearching && (
+                              <div className="px-2 py-4 text-center text-[10px] text-[#94a3b8]">جاري البحث...</div>
                             )}
                          </div>
                        </div>
