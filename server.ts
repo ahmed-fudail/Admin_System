@@ -5,35 +5,6 @@ import * as dotenv from 'dotenv';
 import cors from 'cors';
 import multer from 'multer';
 import * as pdfjsLib from 'pdfjs-dist/legacy/build/pdf.js';
-import { createRequire } from 'module';
-
-const require = createRequire(import.meta.url);
-const canvasReq = require('canvas');
-const { createCanvas, Canvas, Image } = canvasReq;
-
-// Fix for Node.js Canvas in pdfjs-dist
-(global as any).Canvas = Canvas;
-(global as any).Image = Image;
-(global as any).createCanvas = createCanvas;
-
-// Custom canvas factory for Node.js
-class NodeCanvasFactory {
-  create(width: number, height: number) {
-    const canvas = createCanvas(width, height);
-    const context = canvas.getContext('2d');
-    return { canvas, context };
-  }
-  reset(canvasAndContext: any, width: number, height: number) {
-    canvasAndContext.canvas.width = width;
-    canvasAndContext.canvas.height = height;
-  }
-  destroy(canvasAndContext: any) {
-    canvasAndContext.canvas.width = 0;
-    canvasAndContext.canvas.height = 0;
-    canvasAndContext.canvas = null;
-    canvasAndContext.context = null;
-  }
-}
 
 dotenv.config();
 dotenv.config({ path: path.resolve(process.cwd(), '.env') });
@@ -381,13 +352,7 @@ async function startServer() {
         return res.status(400).json({ error: 'itemId required' });
       }
 
-      console.log(`[Render] Page ${pageNum} of item ${itemId}`);
-      // @ts-ignore
-      const getDocFn = typeof pdfjsLib.getDocument === 'function' ? pdfjsLib.getDocument : pdfjsLib.default?.getDocument;
-
-      if (typeof getDocFn !== 'function') {
-        throw new Error(`pdfjsLib.getDocument could not be found.`);
-      }
+      console.log(`[Render] Download PDF of item ${itemId}`);
 
       // 1. Download PDF from SharePoint
       const token    = await getAccessToken();
@@ -401,62 +366,14 @@ async function startServer() {
       }
 
       const arrayBuffer = await fileRes.arrayBuffer();
-      const uint8Array  = new Uint8Array(arrayBuffer);
-
-      // 2. Load PDF with pdfjs-dist (Node.js mode)
-      const pdfjsPath = './node_modules/pdfjs-dist';
-      const loadingTask = getDocFn({
-        data:                uint8Array,
-        cMapUrl:             pdfjsPath + '/cmaps/',
-        cMapPacked:          true,
-        standardFontDataUrl: pdfjsPath + '/standard_fonts/',
-        fontExtraProperties: true,
-        disableFontFace:     true, // Force path rendering on server
-        disableCreateImageBitmap: true,
-        isEvalSupported:     false,
-      });
-
-      const pdf        = await loadingTask.promise;
-      const totalPages = pdf.numPages;
-
-      if (pageNum < 1 || pageNum > totalPages) {
-        return res.status(400).json({
-          error: `Page ${pageNum} out of range. Total: ${totalPages}`
-        });
-      }
-
-      // 3. Render the requested page
-      const page       = await pdf.getPage(pageNum);
-      const viewport = page.getViewport({ scale: Number(scale) || 2.0 });
-
-      // 1. Instantiate the factory
-      const canvasFactory = new NodeCanvasFactory();
-      const canvasAndContext = canvasFactory.create(viewport.width, viewport.height);
-
-      // White background
-      canvasAndContext.context.fillStyle = '#ffffff';
-      canvasAndContext.context.fillRect(0, 0, viewport.width, viewport.height);
-
-      // 2. Build the render context and INJECT the factory
-      const renderContext = {
-        canvasContext: canvasAndContext.context as any,
-        viewport: viewport,
-        canvasFactory: canvasFactory as any
-      };
-
-      // 3. Render the page
-      await page.render(renderContext).promise;
-
-      // 4. Send image buffer to frontend
-      const buffer = canvasAndContext.canvas.toBuffer('image/png');
+      const fileBuffer = Buffer.from(arrayBuffer);
       
-      res.setHeader('X-Total-Pages', totalPages.toString());
-      res.setHeader('Content-Type', 'image/png');
-      res.send(buffer);
+      res.setHeader('Content-Type', 'application/pdf');
+      res.send(fileBuffer);
 
     } catch (error: any) {
       console.error('[Server Render Error]:', error);
-      res.status(500).json({ error: error.message });
+      res.status(500).json({ error: error.message || 'Failed to fetch PDF from SharePoint' });
     }
   });
 

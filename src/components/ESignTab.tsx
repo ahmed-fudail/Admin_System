@@ -7,6 +7,9 @@ import { UploadCloud, FileText, CheckCircle, Clock, Search, Link as LinkIcon, Ro
 import { uploadEmployeePDF, uploadPDFToOneDrive, getGraphToken } from '../services/oneDriveService';
 
 import { PDFDocument } from 'pdf-lib';
+import * as pdfjsLib from 'pdfjs-dist';
+pdfjsLib.GlobalWorkerOptions.workerSrc = `//cdnjs.cloudflare.com/ajax/libs/pdf.js/${pdfjsLib.version}/pdf.worker.min.js`;
+
 import PlacedSignature from './PlacedSignature';
 import { ConfirmDialog } from './ConfirmDialog';
 import { playSound } from '../lib/soundUtils';
@@ -430,27 +433,39 @@ function PDFSignerView({ request, onClose }: { request: UnstructuredRequest, onC
     setPageImageUrl(null);
     setPdfError(null);
     
-    const url = `/api/render-page?itemId=${itemId}&page=${page}&scale=2.0`;
-    
-    // Pre-load image to get dimensions smoothly
-    const img = new Image();
-    img.onload = () => {
-      // We rely on ResizeObserver for dimensions, but can still set image url
-      setPageImageUrl(url);
+    try {
+      // 1. Fetch the raw PDF blob from our simplified backend
+      const response = await fetch(`/api/render-page?itemId=${itemId}`);
+      if (!response.ok) throw new Error("Failed to fetch PDF");
+      const arrayBuffer = await response.arrayBuffer();
+
+      // 2. Load the PDF in the browser
+      const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+      setNumPages(pdf.numPages);
+      
+      // 3. Get the requested page
+      const pdfPage = await pdf.getPage(page);
+      const viewport = pdfPage.getViewport({ scale: 2.0 }); // Adjust scale for quality
+      
+      // 4. Render to an in-memory HTML5 Canvas
+      const canvas = document.createElement('canvas');
+      const context = canvas.getContext('2d');
+      if (!context) throw new Error("Failed to get canvas context");
+      
+      canvas.height = viewport.height;
+      canvas.width = viewport.width;
+      
+      await pdfPage.render({ canvasContext: context, viewport: viewport }).promise;
+      
+      // 5. Convert to Base64 Image URL and set it to your state
+      const imageUrl = canvas.toDataURL('image/png');
+      setPageImageUrl(imageUrl);
       setIsImageLoading(false);
-    };
-    img.onerror = () => {
+    } catch (error) {
+      console.error("Frontend PDF Render Error:", error);
       setIsImageLoading(false);
       setPdfError("Failed to load page image from server.");
-    };
-    img.src = url;
-
-    // Fetch total pages silently to update pagination controls
-    try {
-      const res = await fetch(url, { method: 'HEAD' });
-      const total = res.headers.get('X-Total-Pages');
-      if (total) setNumPages(parseInt(total));
-    } catch (e) {}
+    }
   };
 
   useEffect(() => {
