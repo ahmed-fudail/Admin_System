@@ -13,18 +13,19 @@ dotenv.config({ path: path.resolve(process.cwd(), '.env') });
 
 try {
   if (admin.apps.length === 0) {
-    if (process.env.FIREBASE_SERVICE_ACCOUNT) {
-      admin.initializeApp({
-        credential: admin.credential.cert(JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT))
-      });
-      console.log('Firebase Admin Initialized using FIREBASE_SERVICE_ACCOUNT.');
+    if (!process.env.FIREBASE_SERVICE_ACCOUNT) {
+      console.error("CRITICAL: FIREBASE_SERVICE_ACCOUNT env variable is missing!");
     } else {
-      admin.initializeApp();
-      console.log('Firebase Admin Initialized using default credentials.');
+      const serviceAccount = JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT);
+      admin.initializeApp({
+        credential: admin.credential.cert(serviceAccount),
+        projectId: serviceAccount.project_id // <--- CRITICAL FIX: Explicitly inject the project ID
+      });
+      console.log("Firebase Admin Initialized Successfully with Project ID:", serviceAccount.project_id);
     }
   }
-} catch (e) {
-  console.log("Firebase Admin Initialization Error:", e);
+} catch (error) {
+  console.error("Firebase Admin Initialization Error:", error);
 }
 
 const upload = multer({ 
