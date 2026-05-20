@@ -32,7 +32,7 @@ export default function ArchiveTab() {
       setEmployees(snap.docs.map(doc => ({ id: doc.id, ...doc.data() })));
     });
     return () => unsub();
-  }, [user?.role]);
+  }, [JSON.stringify(user?.role)]);
 
   const fetchAuditLogs = async () => {
     if (!user || !isGlobalAdmin) { setLogsLoading(false); return; }

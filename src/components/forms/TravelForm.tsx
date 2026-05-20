@@ -65,7 +65,7 @@ export default function TravelForm({ empId, isFillerOnly }: TravelFormProps) {
     if (user?.uid) {
       fetchSigner();
     }
-  }, [user]);
+  }, [user?.uid, user?.section, JSON.stringify(user?.role)]);
 
   useEffect(() => {
     if (empId) {

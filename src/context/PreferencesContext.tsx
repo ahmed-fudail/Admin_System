@@ -54,7 +54,7 @@ export const PreferencesProvider: React.FC<{ children: React.ReactNode }> = ({ c
     };
 
     loadPrefs();
-  }, [user]);
+  }, [user?.uid]);
 
   // Apply preferences
   useEffect(() => {

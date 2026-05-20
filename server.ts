@@ -139,7 +139,7 @@ async function startServer() {
       const b64 = Buffer.from(url).toString('base64');
       const encodedUrl = 'u!' + b64.replace(/\//g, '_').replace(/\+/g, '-').replace(/=+$/, '');
       
-      const graphUrl = `https://graph.microsoft.com/v1.0/shares/${encodedUrl}/driveItem/content?format=pdf`;
+      const graphUrl = `https://graph.microsoft.com/v1.0/shares/${encodedUrl}/driveItem/content`;
       
       const response = await fetch(graphUrl, {
         headers: { 'Authorization': `Bearer ${token}` }
@@ -416,7 +416,7 @@ async function startServer() {
       // 1. Download PDF from SharePoint
       const token    = await getAccessToken();
       const fileRes  = await fetch(
-        `https://graph.microsoft.com/v1.0/sites/root/drive/items/${itemId}/content?format=pdf`,
+        `https://graph.microsoft.com/v1.0/sites/root/drive/items/${itemId}/content`,
         { headers: { 'Authorization': `Bearer ${token}` }}
       );
 

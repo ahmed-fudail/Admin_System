@@ -297,7 +297,7 @@ export default function AdminDataTools({
     fetchEmployees();
     fetchTemplates();
     fetchSettings();
-  }, [user?.empId, user?.role, user?.section]);
+  }, [user?.empId, JSON.stringify(user?.role), user?.section]);
 
   useEffect(() => {
     if (initialTemplateId) setSelectedTemplateId(initialTemplateId);

@@ -108,7 +108,7 @@ export default function Dashboard() {
       active = false;
       unsubAnnouncements();
     };
-  }, [user?.role, user?.section, user?.department]);
+  }, [JSON.stringify(user?.role), user?.section, user?.department]);
 
   interface FilterRule {
     id: string;
@@ -306,7 +306,7 @@ export default function Dashboard() {
       unsubPasswordResets?.();
       unsubscribeRbac?.();
     };
-  }, [currentTab, user?.role, user?.section, canManageRequests, canManageUsers]);
+  }, [currentTab, user?.empId, JSON.stringify(user?.role), user?.section, canManageRequests, canManageUsers]);
 
   const fetchPendingPasswordResetsCount = async () => {
     try {

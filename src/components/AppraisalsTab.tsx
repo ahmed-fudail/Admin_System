@@ -148,7 +148,7 @@ export default function AppraisalsTab({ isGlobalAdmin, userSection }: { isGlobal
     });
 
     return () => { unsubConfig(); unsubEmp(); unsubArchive(); };
-  }, [isGlobalAdmin, user?.role, userSection]);
+  }, [isGlobalAdmin, JSON.stringify(user?.role), userSection]);
 
   const filteredEmployees = employees.filter(e => 
     String(e.EmpName || "")?.includes(searchTerm) || String(e.EmpID || "")?.includes(searchTerm)

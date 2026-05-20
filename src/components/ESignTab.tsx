@@ -165,7 +165,7 @@ export default function ESignTab(_props: ESignTabProps) {
   useEffect(() => {
     const unsub = fetchRequests();
     return () => unsub();
-  }, [user]);
+  }, [user?.email, user?.section, JSON.stringify(user?.role)]);
 
   const handleDelete = (id: string, e: React.MouseEvent) => {
     e.stopPropagation();

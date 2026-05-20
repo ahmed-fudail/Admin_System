@@ -73,7 +73,7 @@ export default function ManagerApprovalsTab({ isGlobalAdmin }: { isGlobalAdmin?:
   useEffect(() => {
     fetchRequests();
     fetchTemplates();
-  }, [user, isGlobalAdmin]);
+  }, [user?.empId, user?.section, user?.email, JSON.stringify(user?.role), isGlobalAdmin]);
 
   const fetchTemplates = async () => {
     try {

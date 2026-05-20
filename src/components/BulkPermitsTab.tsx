@@ -40,7 +40,7 @@ export default function BulkPermitsTab({ isGlobalAdmin }: { isGlobalAdmin: boole
 
   useEffect(() => {
     fetchData();
-  }, [user]);
+  }, [JSON.stringify(user?.role), user?.section, isGlobalAdmin]);
 
   const fetchData = async () => {
     setLoading(true);
