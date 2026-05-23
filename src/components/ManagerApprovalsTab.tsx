@@ -538,8 +538,8 @@ export default function ManagerApprovalsTab({ isGlobalAdmin }: { isGlobalAdmin?:
                     </div>
                   </div>
                   
-                  <div className="flex flex-col gap-3">
-                    <div className="flex items-center gap-3 justify-end">
+                  <div className="flex flex-col gap-3 w-full md:w-auto">
+                    <div className="flex flex-wrap items-center gap-2 justify-start md:justify-end w-full md:w-auto">
                       {req.status === 'pending' && (
                         <div className="flex bg-black/50 border border-white/10 rounded-lg overflow-hidden">
                           <input 

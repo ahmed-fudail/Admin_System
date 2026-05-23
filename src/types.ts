@@ -43,6 +43,8 @@ export interface UserSession {
   signatureBase64?: string;
   phoneNumber?: string;
   officialEmail?: string;
+  fcmToken?: string;
+  fcmTokenUpdatedAt?: string;
   delegation?: {
     grantedByUid: string;
     grantedByName: string;

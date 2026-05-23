@@ -985,7 +985,7 @@ export default function Dashboard() {
               )}
 
               <div className="flex flex-col gap-3 mb-4 relative z-10">
-                 <div className="flex items-center gap-2">
+                 <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 w-full">
                    <div className="relative flex-1">
                      <Search className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[#94a3b8]" />
                      <input 
@@ -1007,14 +1007,14 @@ export default function Dashboard() {
                        e.preventDefault();
                        executeDBSearch(searchTerm);
                      }}
-                     className="bg-[#38bdf8] text-black hover:bg-[#38bdf8]/90 px-6 py-3 rounded-lg text-xs font-bold transition-all flex items-center gap-2"
+                     className="bg-[#38bdf8] text-black hover:bg-[#38bdf8]/90 px-6 py-3 rounded-lg text-xs font-bold transition-all flex items-center justify-center gap-2 w-full sm:w-auto"
                      title="بحث تفصيلي في قاعدة البيانات"
                    >
                      <Search className="w-4 h-4" /> بحث
                    </button>
                    <button
                      onClick={handleExportExcel}
-                     className="bg-emerald-500/20 text-emerald-400 border border-emerald-500/50 hover:bg-emerald-500/30 px-4 py-3 rounded-lg text-xs font-bold transition-all flex items-center gap-2"
+                     className="bg-emerald-500/20 text-emerald-400 border border-emerald-500/50 hover:bg-emerald-500/30 px-4 py-3 rounded-lg text-xs font-bold transition-all flex items-center justify-center gap-2 w-full sm:w-auto"
                      title="تصدير النتائج إلى ملف Excel"
                    >
                      <Download className="w-4 h-4" /> تصدير Excel

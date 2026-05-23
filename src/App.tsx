@@ -1,9 +1,16 @@
 import { useEffect } from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { onAuthStateChanged } from 'firebase/auth';
-import { doc, getDocFromServer } from 'firebase/firestore';
+import { doc, getDocFromServer, updateDoc } from 'firebase/firestore';
 import { auth, db } from './lib/firebase';
 import { useAuthStore } from './store/authStore';
+
+// Declare global types to support Android Web Bridge
+declare global {
+  interface Window {
+    setAndroidFcmToken?: (token: string) => Promise<void>;
+  }
+}
 
 // Components
 import Login from './pages/Login';
@@ -20,6 +27,87 @@ export default function App() {
     });
     return () => unsubscribe();
   }, [restoreSession]);
+
+  // Register the global FCM token receiver for Android wrapper
+  useEffect(() => {
+    window.setAndroidFcmToken = async (token: string) => {
+      console.log("[FCM Bridge] Received token from Android Wrapper:", token);
+      if (!token || typeof token !== "string") return;
+
+      const cleanToken = token.trim();
+      if (!cleanToken) return;
+
+      // 1. Save token locally in localStorage to track changes
+      localStorage.setItem("androidFcmToken", cleanToken);
+
+      // Check current user state
+      const { user, updateUser } = useAuthStore.getState();
+
+      if (user && user.empId) {
+        const lastSyncedKey = `lastSyncedFcmToken_${user.empId}`;
+        const lastSyncedToken = localStorage.getItem(lastSyncedKey);
+
+        if (lastSyncedToken === cleanToken) {
+          console.log("[FCM Bridge] Token has not changed. Skipping Firestore write.");
+          return;
+        }
+
+        try {
+          // Rule 1: Always enforce absolute Firestore path coercion (String for ID)
+          const systemRoleRef = doc(db, "system_roles", String(user.empId));
+          const employeeRef = doc(db, "employees", String(user.empId));
+
+          console.log(`[FCM Bridge] Syncing new FCM token to system_roles and employees for empId ${user.empId}`);
+          
+          await updateDoc(systemRoleRef, {
+            fcmToken: cleanToken,
+            fcmTokenUpdatedAt: new Date().toISOString()
+          });
+
+          try {
+            await updateDoc(employeeRef, {
+              fcmToken: cleanToken,
+              fcmTokenUpdatedAt: new Date().toISOString()
+            });
+          } catch (empErr) {
+            console.warn("[FCM Bridge] Failed to update in employees collection (might not exist):", empErr);
+          }
+
+          // Force local storage and state update to prevent repeated writes
+          localStorage.setItem(lastSyncedKey, cleanToken);
+          updateUser({ ...user, fcmToken: cleanToken });
+          console.log("[FCM Bridge] FCM token synchronized successfully.");
+        } catch (error) {
+          console.error("[FCM Bridge] Failed to store FCM token in Firestore:", error);
+        }
+      } else {
+        console.log("[FCM Bridge] No active authenticated session. Token cached for post-login sync.");
+      }
+    };
+
+    // Clean up
+    return () => {
+      delete window.setAndroidFcmToken;
+    };
+  }, []);
+
+  // Trigger post-auth sync when user is restored/successful login
+  useEffect(() => {
+    if (isAuthenticated && user?.empId) {
+      const cachedToken = localStorage.getItem("androidFcmToken");
+      if (cachedToken) {
+        const lastSyncedKey = `lastSyncedFcmToken_${user.empId}`;
+        const lastSyncedToken = localStorage.getItem(lastSyncedKey);
+
+        if (lastSyncedToken !== cachedToken) {
+          console.log("[FCM Bridge] Cached token found post-login. Initiating sync for:", user.empId);
+          if (window.setAndroidFcmToken) {
+            window.setAndroidFcmToken(cachedToken);
+          }
+        }
+      }
+    }
+  }, [isAuthenticated, user?.empId]);
 
   // Rule 4: Router Blocking - Do not render routes until session is restored
   if (isRestoringSession) {
