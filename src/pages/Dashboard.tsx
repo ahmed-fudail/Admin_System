@@ -625,13 +625,20 @@ export default function Dashboard() {
   );
 
   return (
-    <div className={`min-h-screen flex ${navLayout === 'vertical' ? 'flex-col lg:flex-row' : 'flex-col'} font-sans`}>
-      {/* Bento Header */}
-      <header className={`sticky top-0 z-50 border-[rgba(148,163,184,0.2)] bg-[#0f172a]/80 backdrop-blur-md w-full h-auto min-h-[70px] px-4 py-3 sm:px-6 flex flex-col gap-4 border-b mb-4 lg:mb-0 ${
-        navLayout === 'vertical' 
-          ? 'lg:w-[260px] lg:h-screen lg:flex-col lg:items-stretch lg:px-5 lg:py-6 lg:border-l lg:border-b-0 lg:shrink-0 lg:justify-between' 
-          : 'lg:h-[70px] lg:flex-row lg:items-center lg:justify-between'
-      }`}>
+    <div className="min-h-screen flex flex-col">
+      {user?.isQuotaFallback && (
+        <div className="bg-amber-950/90 border-b border-amber-500/20 px-4 py-3 sm:px-6 w-full text-center flex items-center justify-center gap-2 text-amber-200 text-xs sm:text-xs sticky top-0 z-[100] backdrop-blur font-sans">
+          <AlertCircle className="w-4 h-4 text-amber-500 animate-pulse shrink-0" />
+          <span>تنبيه الحصة اليومية: تم الوصول للحد الأقصى لعمليات القراءة لـ Firebase اليوم. تم تفعيل وضع التشغيل الاحتياطي لضمان استمرارية عمل التطبيق بشكل طبيعي دون انقطاع.</span>
+        </div>
+      )}
+      <div className={`flex-1 flex ${navLayout === 'vertical' ? 'flex-col lg:flex-row' : 'flex-col'} font-sans`}>
+        {/* Bento Header */}
+        <header className={`sticky top-0 z-50 border-[rgba(148,163,184,0.2)] bg-[#0f172a]/80 backdrop-blur-md w-full h-auto min-h-[70px] px-4 py-3 sm:px-6 flex flex-col gap-4 border-b mb-4 lg:mb-0 ${
+          navLayout === 'vertical' 
+            ? 'lg:w-[260px] lg:h-screen lg:flex-col lg:items-stretch lg:px-5 lg:py-6 lg:border-l lg:border-b-0 lg:shrink-0 lg:justify-between' 
+            : 'lg:h-[70px] lg:flex-row lg:items-center lg:justify-between'
+        }`}>
         <div className={`flex items-center justify-between w-full min-w-0 flex-row gap-4 ${
           navLayout === 'vertical' 
             ? 'lg:flex-col lg:items-stretch lg:gap-10' 
@@ -1384,6 +1391,7 @@ export default function Dashboard() {
           </div>
         </button>
       )}
+      </div>
     </div>
   );
 }

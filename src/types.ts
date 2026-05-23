@@ -45,6 +45,7 @@ export interface UserSession {
   officialEmail?: string;
   fcmToken?: string;
   fcmTokenUpdatedAt?: string;
+  isQuotaFallback?: boolean;
   delegation?: {
     grantedByUid: string;
     grantedByName: string;

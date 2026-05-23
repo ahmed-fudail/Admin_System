@@ -112,6 +112,13 @@ export const useAuthStore = create<AuthState>((set) => ({
         delegation: roleData.delegation
       };
 
+      // Cache the successful session securely
+      try {
+        localStorage.setItem(`cached_session_${empId}`, JSON.stringify(session));
+      } catch (cacheErr) {
+        console.warn('Failed to cache session locally:', cacheErr);
+      }
+
       set({ 
         user: session, 
         isAuthenticated: true, 
@@ -122,7 +129,65 @@ export const useAuthStore = create<AuthState>((set) => ({
       console.error('Session restoration failed:', error);
       
       const strMsg = error?.message || '';
+      const isQuotaError = strMsg.includes('Quota limit exceeded') || 
+                           strMsg.includes('quota exceeded') || 
+                           strMsg.includes('Quota exceeded') || 
+                           strMsg.includes('quota_exceeded') || 
+                           strMsg.includes('Free daily read units per project') ||
+                           strMsg.includes('quota_limit');
+
       const isOfflineError = strMsg.includes('offline') || strMsg.includes('network') || strMsg.includes('unavailable');
+
+      if (isQuotaError && firebaseUser) {
+        console.warn("[Quota Fallback] Quota error detected during session restore! Reconstructing session from cache or defaults...");
+        
+        const emailLower = (firebaseUser.email || '').toLowerCase().trim();
+        let empId = emailLower.split('@')[0];
+        if (emailLower === 'blurship@gmail.com') {
+          empId = '8842';
+        }
+        
+        // Try to load cached session from localStorage
+        const cachedSessionRaw = localStorage.getItem(`cached_session_${empId}`);
+        let session: UserSession | null = null;
+        if (cachedSessionRaw) {
+          try {
+            session = JSON.parse(cachedSessionRaw);
+          } catch (e) {}
+        }
+        
+        const isDefaultSuper = emailLower === 'blurship@gmail.com' || emailLower === '8842@sirte.com' || empId === '8842';
+        
+        if (!session) {
+          session = {
+            uid: firebaseUser.uid,
+            empId,
+            empName: isDefaultSuper ? 'Ahmed Fadeel' : `موظف رقم ${empId}`,
+            email: firebaseUser.email || '',
+            role: isDefaultSuper ? 'Super Admin' : 'موظف',
+            department: isDefaultSuper ? 'IT/Developer' : 'none',
+            section: isDefaultSuper ? 'IT/Developer' : 'none',
+            needsPasswordChange: false,
+            isTempPassword: false,
+            isQuotaFallback: true
+          };
+        } else {
+          session.isQuotaFallback = true;
+        }
+        
+        // Cache this fallback status session locally
+        try {
+          localStorage.setItem(`cached_session_${empId}`, JSON.stringify(session));
+        } catch (e) {}
+
+        set({ 
+          user: session, 
+          isAuthenticated: true, 
+          isRestoringSession: false,
+          error: "تنبيه: تم الوصول للحد الأقصى لعمليات القراءة المجانية لـ Firebase اليوم. تم تفعيل وضع التشغيل الاحتياطي لضمان استمرار عمل الواجهات."
+        });
+        return;
+      }
 
       let displayError = strMsg || 'فشل في استعادة الجلسة';
       if (isOfflineError) {
@@ -131,7 +196,7 @@ export const useAuthStore = create<AuthState>((set) => ({
         try {
            const parsed = JSON.parse(strMsg);
            if (parsed.error) displayError = parsed.error;
-        } catch(e){}
+         } catch(e){}
       }
 
       set({ 
