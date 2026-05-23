@@ -3,6 +3,7 @@ import { db } from '../../lib/firebase';
 import { collection, getDocs, doc, getDoc, addDoc, serverTimestamp, setDoc, query, where } from 'firebase/firestore';
 import { handleFirestoreError, OperationType } from '../../lib/firestore-errors';
 import { useAuthStore } from '../../store/authStore';
+import { sendPushNotification } from '../../lib/notificationService';
 import ExcelJS from 'exceljs';
 import { saveAs } from 'file-saver';
 import { Plane, CalendarDays, Users, Briefcase, Signature, AlertCircle, FileText, Send, Download, Save } from 'lucide-react';
@@ -325,6 +326,16 @@ export default function TravelForm({ empId, isFillerOnly }: TravelFormProps) {
         handledByName: null,
         createdAt: serverTimestamp()
       });
+
+      // Trigger workflow push notification
+      if (finalManagerId) {
+        sendPushNotification({
+          targetEmpId: String(finalManagerId),
+          title: "طلب تفويض سفر بانتظار اعتمادك",
+          body: `نموذج تفويض سفر من الموظف (${activeEmp.EmpName || 'زميل'}) بانتظار موافقتك واعتمادك.`,
+          actionUrl: "/approvals"
+        }).catch(err => console.warn("FCM travel form notification failed:", err));
+      }
 
       let targetMsg = finalManagerId ? `للرقم: ${finalManagerId}` : `إلى: ${routeType === 'admin' ? 'موظفي الوحدة الإدارية' : 'مراقبي القسم'}`;
       setStatus({ type: 'success', msg: `تم توجيه النموذج للمصادقة ${targetMsg}` });

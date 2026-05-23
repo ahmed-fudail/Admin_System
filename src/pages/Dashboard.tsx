@@ -18,6 +18,7 @@ const ManagerApprovalsTab = lazy(() => import('../components/ManagerApprovalsTab
 const BulkPermitsTab = lazy(() => import('../components/BulkPermitsTab'));
 const AppraisalsTab = lazy(() => import('../components/AppraisalsTab'));
 const ESignTab = lazy(() => import('../components/ESignTab'));
+const BroadcastMessage = lazy(() => import('../components/BroadcastMessage'));
 import SettingsModal from '../components/SettingsModal';
 import { Employee } from '../types';
 import { UserProfileModal } from '../components/UserProfileModal';
@@ -28,15 +29,15 @@ import TranslationManagerModal from '../components/TranslationManagerModal';
 import ExecutiveDashboard from '../components/ExecutiveDashboard';
 
 const safeIncludes = (target: any, searchString: string): boolean => {
-  if (typeof target !== 'string') return false;
-  return target.includes(searchString);
+  if (typeof target !== 'string' || typeof searchString !== 'string') return false;
+  return target.toLowerCase().includes(searchString.toLowerCase());
 };
 
 export default function Dashboard() {
   const { user, logout } = useAuthStore();
   const [showForm, setShowForm] = useState(false);
   const [showProfileModal, setShowProfileModal] = useState(false);
-  const [currentTab, setCurrentTab] = useState<'overview' | 'executive' | 'admin' | 'users' | 'archive' | 'requests' | 'bulk_permits' | 'drafts' | 'appraisals' | 'esign'>('overview');
+  const [currentTab, setCurrentTab] = useState<'overview' | 'executive' | 'admin' | 'users' | 'archive' | 'requests' | 'bulk_permits' | 'drafts' | 'appraisals' | 'esign' | 'broadcast'>('overview');
   
   // Real Data State
   const [employees, setEmployees] = useState<Employee[]>([]);
@@ -240,6 +241,11 @@ export default function Dashboard() {
   const canManageRequests = checkAccess('requests_tab', (user?.empId === '5564' || isGlobalAdmin || isDeptSupervisor || isDeptAdmin) && !isEmployee);
   const canViewBulkPermits = checkAccess('bulk_permits_tab', isGlobalAdmin || isDeptAdmin);
   const canViewAppraisals = checkAccess('appraisal_tab', isGlobalAdmin || isDeptSupervisor || safeIncludes(user?.role, 'منسق') || isDeptAdmin);
+  const canSendBroadcast = isGlobalAdmin || (() => {
+    const allowedBroadcastRoles = ['admin', 'super admin', 'مدير', 'مدير النظام', 'مسؤول'];
+    const userRoleLower = user?.role ? String(user.role).toLowerCase() : '';
+    return allowedBroadcastRoles.some(r => userRoleLower.includes(r));
+  })();
 
   useEffect(() => {
     let unsubscribeRbac: ReturnType<typeof onSnapshot> | undefined;
@@ -749,6 +755,15 @@ export default function Dashboard() {
               label="E-Sign توقيع"
               isVertical={navLayout === 'vertical'}
             />
+            {canSendBroadcast && (
+              <TabButton 
+                active={currentTab === 'broadcast'} 
+                onClick={() => setCurrentTab('broadcast')} 
+                icon={<Megaphone className="w-4 h-4" />} 
+                label="بث الإشعارات الفورية"
+                isVertical={navLayout === 'vertical'}
+              />
+            )}
           </nav>
         </div>
 
@@ -1215,6 +1230,10 @@ export default function Dashboard() {
         ) : currentTab === 'esign' ? (
           <Suspense fallback={<div className="p-8 text-center text-gray-500 font-bold animate-pulse">جاري تحميل الوحدة...</div>}>
             <ESignTab />
+          </Suspense>
+        ) : currentTab === 'broadcast' ? (
+          <Suspense fallback={<div className="p-8 text-center text-gray-500 font-bold animate-pulse">جاري تحميل الوحدة...</div>}>
+            <BroadcastMessage />
           </Suspense>
         ) : (
           <Suspense fallback={<div className="p-8 text-center text-gray-500 font-bold animate-pulse">جاري تحميل الوحدة...</div>}>

@@ -23,6 +23,7 @@ import { httpsCallable } from "firebase/functions";
 import { handleFirestoreError, OperationType } from "../lib/firestore-errors";
 import { parseDynamicDate, formatIfExcelDate } from "../lib/dateUtils";
 import { playSound } from '../lib/soundUtils';
+import { sendPushNotification } from "../lib/notificationService";
 import {
   Menu,
   FileUp,
@@ -2377,6 +2378,16 @@ export default function AdminDataTools({
         });
       } catch (err) {}
 
+      // Trigger work flow notification for reviewer/approver
+      if (targetManagerId) {
+        sendPushNotification({
+          targetEmpId: String(targetManagerId),
+          title: "طلب جديد بانتظار اعتمادك",
+          body: `نموذج (${template.name || ''}) بانتظار موافقتك واعتمادك.`,
+          actionUrl: "/approvals"
+        }).catch(err => console.warn("FCM submission notification failed:", err));
+      }
+
       setStatus({ type: "success", msg: "تم إرسال طلب المصادقة بنجاح." });
     } catch (e: any) {
       handleFirestoreError(e, OperationType.CREATE, "form_requests");
@@ -2602,6 +2613,16 @@ export default function AdminDataTools({
             }
           ]
         });
+      }
+
+      // Trigger work flow notification for reviewer/approver
+      if (finalManagerId) {
+        sendPushNotification({
+          targetEmpId: String(finalManagerId),
+          title: "طلبات جماعية جديدة بانتظار اعتمادك",
+          body: `تم توجيه عدد (${empsToProcess.length}) نموذج (${template.name || ''}) بانتظار موافقتك واعتمادك.`,
+          actionUrl: "/approvals"
+        }).catch(err => console.warn("FCM bulk submission notification failed:", err));
       }
 
       try {

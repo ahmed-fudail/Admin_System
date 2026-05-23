@@ -210,6 +210,8 @@ export default function Login() {
               <input
                 type="text"
                 required
+                name="username"
+                autoComplete="username"
                 value={empId}
                 onChange={(e) => setEmpId(e.target.value)}
                 className="w-full bg-[#0f172a] border border-[rgba(148,163,184,0.2)] text-[#f8fafc] rounded-xl pl-10 pr-4 py-3 focus:ring-2 focus:ring-[#38bdf8] focus:border-transparent outline-none transition-all placeholder:text-[#94a3b8]/30"
@@ -225,6 +227,7 @@ export default function Login() {
               <input
                 type={showPassword ? "text" : "password"}
                 required
+                name="password"
                 value={password}
                 autoComplete="current-password"
                 onChange={(e) => setPassword(e.target.value)}

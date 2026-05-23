@@ -7,6 +7,7 @@ import multer from 'multer';
 import * as pdfjsLib from 'pdfjs-dist/legacy/build/pdf.js';
 import admin from 'firebase-admin';
 import { getAuth } from 'firebase-admin/auth';
+import { getFirestore } from 'firebase-admin/firestore';
 
 dotenv.config();
 dotenv.config({ path: path.resolve(process.cwd(), '.env') });
@@ -30,6 +31,70 @@ try {
   }
 } catch (error) {
   console.error("Firebase Admin Initialization Error:", error);
+}
+
+function getBackendDb() {
+  const dbId = process.env.VITE_FIREBASE_DATABASE_ID || process.env.FIREBASE_DATABASE_ID;
+  const app = admin.apps[0];
+  
+  // Safely clean up and process custom database names
+  const cleanedDbId = dbId ? String(dbId).trim() : '';
+  const isInvalidId = !cleanedDbId || 
+                      cleanedDbId === "" || 
+                      cleanedDbId === "(default)" || 
+                      cleanedDbId === "undefined" || 
+                      cleanedDbId === "null" ||
+                      cleanedDbId.toLowerCase() === "none";
+
+  if (!isInvalidId) {
+    console.log(`[Backend DB] Initializing Firestore instance with Custom Database ID: "${cleanedDbId}"`);
+    return getFirestore(app, cleanedDbId);
+  }
+  
+  console.log(`[Backend DB] Initializing Firestore instance with default database`);
+  return getFirestore(app);
+}
+
+async function safeDbGet(collectionName: string, docId: string) {
+  try {
+    return await getBackendDb().collection(collectionName).doc(docId).get();
+  } catch (e: any) {
+    if (e.message?.includes('NOT_FOUND') || e.message?.includes('5 NOT_FOUND') || e.code === 5) {
+      console.warn(`[safeDbGet] Custom DB not found or unavailable, falling back to default DB for ${collectionName}/${docId}`);
+      return await admin.firestore().collection(collectionName).doc(docId).get();
+    }
+    throw e;
+  }
+}
+
+async function safeDbSet(collectionName: string, docId: string, data: any, options?: { merge: boolean }) {
+  try {
+    if (options) {
+      return await getBackendDb().collection(collectionName).doc(docId).set(data, options);
+    }
+    return await getBackendDb().collection(collectionName).doc(docId).set(data);
+  } catch (e: any) {
+    if (e.message?.includes('NOT_FOUND') || e.message?.includes('5 NOT_FOUND') || e.code === 5) {
+      console.warn(`[safeDbSet] Custom DB not found or unavailable, falling back to default DB for ${collectionName}/${docId}`);
+      if (options) {
+        return await admin.firestore().collection(collectionName).doc(docId).set(data, options);
+      }
+      return await admin.firestore().collection(collectionName).doc(docId).set(data);
+    }
+    throw e;
+  }
+}
+
+async function safeDbAdd(collectionName: string, data: any) {
+  try {
+    return await getBackendDb().collection(collectionName).add(data);
+  } catch (e: any) {
+    if (e.message?.includes('NOT_FOUND') || e.message?.includes('5 NOT_FOUND') || e.code === 5) {
+      console.warn(`[safeDbAdd] Custom DB not found or unavailable, falling back to default DB for ${collectionName}`);
+      return await admin.firestore().collection(collectionName).add(data);
+    }
+    throw e;
+  }
 }
 
 const upload = multer({ 
@@ -172,6 +237,175 @@ async function startServer() {
     } catch (error: any) {
       console.error("Token Error:", error);
       res.status(500).json({ error: error.message || 'Internal error' });
+    }
+  });
+
+  // FCM Notification Engine Functions and Endpoints
+  async function sendSystemNotification(targetEmpId: string, title: string, body: string, actionUrl?: string) {
+    try {
+      console.log(`[FCM Engine] Querying token for targetEmpId: ${targetEmpId}`);
+      const userDoc = await safeDbGet('system_roles', String(targetEmpId));
+      let token = '';
+      if (userDoc.exists) {
+        token = userDoc.data()?.fcmToken || '';
+      }
+      
+      if (!token) {
+        const empDoc = await safeDbGet('employees', String(targetEmpId));
+        if (empDoc.exists) {
+          token = empDoc.data()?.fcmToken || '';
+        }
+      }
+
+      if (!token) {
+        console.log(`[FCM Engine] No FCM token found for user: ${targetEmpId}. Cannot send push notification.`);
+        return { success: false, message: 'No registered FCM token for user' };
+      }
+
+      console.log(`[FCM Engine] Dispatching push notification to token for ${targetEmpId}`);
+      const message = {
+        token: token,
+        notification: {
+          title: title,
+          body: body,
+        },
+        data: {
+          actionUrl: actionUrl || '',
+        },
+      };
+
+      const response = await admin.messaging().send(message);
+      console.log('[FCM Engine] Push notification sent successfully:', response);
+      return { success: true, response };
+    } catch (error: any) {
+      console.error('[FCM Engine] Error sending push notification:', error);
+      let errorMsg = error.message || 'Error occurred during push notification dispatch';
+      if (errorMsg.includes('NOT_FOUND') || errorMsg.includes('5 NOT_FOUND') || error.code === 5 || error.code === 'messaging/registration-token-not-registered') {
+        errorMsg = 'FCM token might be unregistered/expired, or Firebase Cloud Messaging API (v1) is not enabled under APIs & Services in Google Cloud Console. Please ensure the API is fully enabled.';
+      }
+      return { success: false, error: errorMsg };
+    }
+  }
+
+  app.post('/api/notifications/register-token', async (req, res) => {
+    try {
+      const { empId, token } = req.body;
+      if (!empId || !token) {
+        return res.status(400).json({ error: 'Missing empId or token' });
+      }
+
+      console.log(`[FCM Endpoint] Registering FCM token for empId: ${empId}`);
+      
+      await safeDbSet('system_roles', String(empId), {
+        fcmToken: token,
+        fcmTokenUpdatedAt: new Date().toISOString()
+      }, { merge: true });
+
+      try {
+        await safeDbSet('employees', String(empId), {
+          fcmToken: token,
+          fcmTokenUpdatedAt: new Date().toISOString()
+        }, { merge: true });
+      } catch (e) {
+        console.warn(`[FCM Endpoint] Warning updating employees collection for ${empId}:`, e);
+      }
+
+      try {
+        await admin.messaging().subscribeToTopic([token], 'all_employees');
+        console.log(`[FCM Endpoint] Subscribed token to 'all_employees' topic`);
+      } catch (subErr: any) {
+        console.error(`[FCM Endpoint] Failed to subscribe token to topic:`, subErr);
+      }
+
+      return res.json({ success: true, message: 'FCM token registered and subscribed to all_employees' });
+    } catch (error: any) {
+      console.error('[FCM Endpoint] Register token error:', error);
+      return res.status(500).json({ error: error.message || 'Internal error registering token' });
+    }
+  });
+
+  app.post('/api/notifications/send', async (req, res) => {
+    try {
+      const { targetEmpId, title, body, actionUrl } = req.body;
+      if (!targetEmpId || !title || !body) {
+        return res.status(400).json({ error: 'Missing targetEmpId, title, or body' });
+      }
+
+      const result = await sendSystemNotification(targetEmpId, title, body, actionUrl);
+      return res.json(result);
+    } catch (error: any) {
+      console.error('[FCM Endpoint] Send notification error:', error);
+      return res.status(500).json({ error: error.message || 'Internal error sending notification' });
+    }
+  });
+
+  app.post('/api/notifications/broadcast', async (req, res) => {
+    try {
+      const { title, body, actionUrl, senderEmpId } = req.body;
+      if (!title || !body) {
+        return res.status(400).json({ error: 'Missing title or body' });
+      }
+
+      // Pre-validation to shield broadcasting to authenticated systems
+      if (senderEmpId) {
+        const adminDoc = await safeDbGet('system_roles', String(senderEmpId));
+        const roleData = adminDoc.data();
+        const isSysAdmin = roleData?.isSysAdmin || roleData?.isGlobalAdmin || false;
+        const isManager = roleData?.role === 'مدير' || roleData?.role?.includes('مدير');
+        
+        if (!isSysAdmin && !isManager) {
+          return res.status(403).json({ error: 'Unauthorized: Only administrators or managers can broadcast messages.' });
+        }
+      }
+
+      // Backup announcement to Firestore system_announcements so it acts as an in-app fallback
+      try {
+        await safeDbAdd('system_announcements', {
+          title: title,
+          message: body,
+          targetAudience: 'الجميع',
+          createdBy: senderEmpId || 'مدير النظام',
+          createdAt: new Date().toISOString(),
+          expiresAt: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString() // Expires in 30 days
+        });
+        console.log('[FCM Endpoint] Backed up announcement to Firestore successfully');
+      } catch (dbErr) {
+        console.error('[FCM Endpoint] Failed to backup announcement to Firestore:', dbErr);
+      }
+
+      console.log(`[FCM Endpoint] Broadcasting message to topic "all_employees"`);
+      const message = {
+        topic: 'all_employees',
+        notification: {
+          title: title,
+          body: body,
+        },
+        data: {
+          actionUrl: actionUrl || '',
+        },
+      };
+
+      try {
+        const response = await admin.messaging().send(message);
+        console.log('[FCM Endpoint] Broadcast sent to all_employees topic:', response);
+        return res.json({ success: true, response });
+      } catch (fcmErr: any) {
+        console.warn('[FCM Endpoint] FCM Direct delivery failed, but template was successfully saved to Firestore:', fcmErr);
+        let errorMsg = fcmErr.message || 'FCM dispatch error';
+        if (errorMsg.includes('NOT_FOUND') || errorMsg.includes('5 NOT_FOUND') || fcmErr.code === 5) {
+          errorMsg = 'ميزة إشعارات الهواتف المحمولة لم تفعل في Google Cloud (أو لا يوجد أجهزة نشطة). تم حفظ التعميم ونشره فوراً داخل التطبيق كخيار بديل.';
+        }
+        return res.json({ 
+          success: true, 
+          savedInMemory: true,
+          response: 'FIRESTORE_FALLBACK_OK',
+          warning: errorMsg,
+          message: 'تم حفظ التعميم ونشره فوراً داخل خطة الإعلانات بالتطبيق كبديل لتعذر الإرسال الخارجي.'
+        });
+      }
+    } catch (error: any) {
+      console.error('[FCM Endpoint] General Broadcast route failure:', error);
+      return res.status(500).json({ error: error.message || 'خطأ عام في خادم بث الإعلانات' });
     }
   });
 

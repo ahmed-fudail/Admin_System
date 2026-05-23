@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { collection, query, where, getDocs, doc, updateDoc, getDoc, serverTimestamp, deleteDoc, or, and, arrayUnion, addDoc } from 'firebase/firestore';
 import { db } from '../lib/firebase';
 import { useAuthStore } from '../store/authStore';
+import { sendPushNotification } from '../lib/notificationService';
 import { CheckCircle, XCircle, FileText, Clock, Download, Send, Trash2, UserCheck, History, User } from 'lucide-react';
 import PizZip from 'pizzip';
 import ExcelJS from 'exceljs';
@@ -176,6 +177,19 @@ export default function ManagerApprovalsTab({ isGlobalAdmin }: { isGlobalAdmin?:
       }
 
       await updateDoc(doc(db, 'form_requests', String(id)), payload);
+
+      // Trigger live push notification to the original requester
+      const req = requests.find(r => r.id === id);
+      const originalRequester = req?.requesterId || req?.employeeId;
+      if (originalRequester) {
+        const arabicStatus = status === 'approved' ? 'مكتمل ومعتمد' : 'مرفوض';
+        sendPushNotification({
+          targetEmpId: String(originalRequester),
+          title: status === 'approved' ? "تم اعتماد طلبك بنجاح" : "تم رفض طلبك",
+          body: `نموذج (${req?.templateName || ''}) الخاص بك قد تم ${arabicStatus} من قبل (${userName}).`,
+          actionUrl: "/inbox"
+        }).catch(err => console.warn("FCM status update notification failed:", err));
+      }
       
       try {
         await addDoc(collection(db, 'system_audit_logs'), {
@@ -495,6 +509,16 @@ export default function ManagerApprovalsTab({ isGlobalAdmin }: { isGlobalAdmin?:
            details: `تم توجيه الطلب للمسؤول صاحب الرقم الوظيفي: ${newManagerId}`
          })
        });
+
+       // Trigger push notification to newly directed approver
+       const req = requests.find(r => r.id === reqId);
+       sendPushNotification({
+         targetEmpId: String(newManagerId),
+         title: "تم توجيه طلب جديد إليك",
+         body: `نموذج (${req?.templateName || ''}) تم توجيهه بمصادقتك من قبل (${userName}).`,
+         actionUrl: "/approvals"
+       }).catch(err => console.warn("FCM forward notification failed:", err));
+
        setForwardInput(prev => ({...prev, [reqId]: ''}));
        alert('تم إعادة التوجيه بنجاح');
        fetchRequests();
@@ -539,19 +563,19 @@ export default function ManagerApprovalsTab({ isGlobalAdmin }: { isGlobalAdmin?:
                   </div>
                   
                   <div className="flex flex-col gap-3 w-full md:w-auto">
-                    <div className="flex flex-wrap items-center gap-2 justify-start md:justify-end w-full md:w-auto">
+                    <div className="grid grid-cols-2 lg:flex lg:flex-wrap items-stretch lg:items-center gap-2 justify-start lg:justify-end w-full md:w-auto">
                       {req.status === 'pending' && (
-                        <div className="flex bg-black/50 border border-white/10 rounded-lg overflow-hidden">
+                        <div className="flex bg-black/50 border border-white/10 rounded-lg overflow-hidden col-span-2 lg:w-auto justify-between">
                           <input 
                             type="text" 
                             placeholder="توجيه لمراقب/مدير (ادخل الرقم)" 
                             value={forwardInput[req.id] || ''}
                             onChange={e => setForwardInput(prev => ({...prev, [req.id]: e.target.value}))}
-                            className="bg-transparent border-none text-[10px] px-3 py-1 outline-none text-white w-48"
+                            className="bg-transparent border-none text-[10px] px-3 py-1 outline-none text-white w-full lg:w-48"
                           />
                           <button 
                             onClick={() => handleForward(req.id)}
-                            className="bg-[#38bdf8]/20 hover:bg-[#38bdf8]/30 text-[#38bdf8] px-3 py-1 text-[10px] transition-colors border-r border-white/10"
+                            className="bg-[#38bdf8]/20 hover:bg-[#38bdf8]/30 text-[#38bdf8] px-3 py-1 text-[10px] transition-colors border-r border-white/10 shrink-0"
                           >
                             <Send className="w-3 h-3" />
                           </button>
@@ -561,7 +585,7 @@ export default function ManagerApprovalsTab({ isGlobalAdmin }: { isGlobalAdmin?:
                       <button
                         onClick={() => downloadFilledDoc(req)}
                         disabled={downloadingId === req.id}
-                        className={`flex items-center gap-2 px-3 py-1.5 rounded-lg text-[10px] transition-colors ${
+                        className={`flex items-center justify-center gap-2 px-3 py-1.5 rounded-lg text-[10px] transition-colors w-full lg:w-auto ${
                           downloadingId === req.id 
                             ? 'bg-blue-500/20 text-blue-300' 
                             : 'bg-blue-500/10 text-blue-400 hover:bg-blue-500/20 border border-blue-500/20'
@@ -573,13 +597,13 @@ export default function ManagerApprovalsTab({ isGlobalAdmin }: { isGlobalAdmin?:
 
                       <button 
                         onClick={() => deleteRequest(req.id)}
-                        className="flex items-center gap-2 px-3 py-1.5 bg-red-800/20 text-red-400 hover:bg-red-800/40 border border-red-500/20 rounded-lg text-[10px] transition-colors"
+                        className="flex items-center justify-center gap-2 px-3 py-1.5 bg-red-800/20 text-red-400 hover:bg-red-800/40 border border-red-500/20 rounded-lg text-[10px] transition-colors w-full lg:w-auto"
                       >
                         <Trash2 className="w-3 h-3" /> حذف
                       </button>
 
                       {(req.status === 'completed' && req.handledByUid && req.handledByUid !== user?.uid) ? (
-                        <div className="flex items-center gap-2 px-3 py-1.5 bg-blue-500/10 text-blue-400 border border-blue-500/20 rounded-lg text-[10px]">
+                        <div className="flex items-center justify-center gap-2 px-3 py-1.5 bg-blue-500/10 text-blue-400 border border-blue-500/20 rounded-lg text-[10px] col-span-2 lg:col-span-1">
                            <UserCheck className="w-3 h-3" />
                            تمت الاستجابة بواسطة: {req.handledByName || 'زميل'}
                         </div>
@@ -587,24 +611,24 @@ export default function ManagerApprovalsTab({ isGlobalAdmin }: { isGlobalAdmin?:
                         <>
                           <button 
                             onClick={() => setPreviewReq(req)}
-                            className="flex items-center gap-2 px-3 py-1.5 bg-blue-500/10 text-blue-400 hover:bg-blue-500/20 border border-blue-500/20 rounded-lg text-[10px] transition-colors"
+                            className="flex items-center justify-center gap-2 px-3 py-1.5 bg-blue-500/10 text-blue-400 hover:bg-blue-500/20 border border-blue-500/20 rounded-lg text-[10px] transition-colors w-full lg:w-auto"
                           >
                             <FileText className="w-3 h-3" /> معاينة واعتماد
                           </button>
                           <button 
                             onClick={() => updateStatus(req.id, 'rejected')}
-                            className="flex items-center gap-2 px-3 py-1.5 bg-red-500/10 text-red-400 hover:bg-red-500/20 border border-red-500/20 rounded-lg text-[10px] transition-colors"
+                            className="flex items-center justify-center gap-2 px-3 py-1.5 bg-red-500/10 text-red-400 hover:bg-red-500/20 border border-red-500/20 rounded-lg text-[10px] transition-colors w-full lg:w-auto"
                           >
                             <XCircle className="w-3 h-3" /> رفض
                           </button>
                         </>
                       ) : (req.status === 'completed' || req.status === 'approved') ? (
-                        <span className="px-3 py-1 bg-green-500/10 text-green-500 rounded-lg text-[10px] border border-green-500/20 flex items-center gap-1">
+                        <span className="px-3 py-1 bg-green-500/10 text-green-500 rounded-lg text-[10px] border border-green-500/20 flex items-center justify-center gap-1 col-span-2 lg:col-span-1 w-full lg:w-auto">
                           <CheckCircle className="w-3 h-3" /> {req.originalActionResult === 'rejected' ? 'مرفوض' : 'معتمد'} 
                           {req.handledByName && ` (${req.handledByName})`}
                         </span>
                       ) : (
-                        <span className="px-3 py-1 bg-red-500/10 text-red-500 rounded-lg text-[10px] border border-red-500/20 flex items-center gap-1">
+                        <span className="px-3 py-1 bg-red-500/10 text-red-500 rounded-lg text-[10px] border border-red-500/20 flex items-center justify-center gap-1 col-span-2 lg:col-span-1 w-full lg:w-auto">
                           <XCircle className="w-3 h-3" /> مرفوض
                         </span>
                       )}

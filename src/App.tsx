@@ -73,6 +73,17 @@ export default function App() {
             console.warn("[FCM Bridge] Failed to update in employees collection (might not exist):", empErr);
           }
 
+          // Register in backend to subscribe to 'all_employees' topic
+          try {
+            await fetch('/api/notifications/register-token', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ empId: user.empId, token: cleanToken })
+            });
+          } catch (apiErr) {
+            console.warn("[FCM Bridge] Backend register-token endpoint call failed:", apiErr);
+          }
+
           // Force local storage and state update to prevent repeated writes
           localStorage.setItem(lastSyncedKey, cleanToken);
           updateUser({ ...user, fcmToken: cleanToken });
