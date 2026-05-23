@@ -38,6 +38,27 @@ export default function Login() {
     const email = `${cleanId}@sirte.com`;
     try {
       await signInWithEmailAndPassword(auth, email, password);
+      
+      // Force Inject on Login Submit
+      const pendingFcmToken = localStorage.getItem('pending_fcm_token') || localStorage.getItem('androidFcmToken');
+      if (pendingFcmToken) {
+        console.log("[Login FCM Force] Found pending FCM token on successful login:", pendingFcmToken);
+        try {
+          const res = await fetch('/api/notifications/register-token', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ empId: cleanId, token: pendingFcmToken })
+          });
+          if (res.ok) {
+            console.log("[Login FCM Force] FCM registered with server successfully during login.");
+            localStorage.removeItem('pending_fcm_token');
+          } else {
+            console.warn("[Login FCM Force] FCM registration endpoint returned non-OK status:", res.status);
+          }
+        } catch (apiErr) {
+          console.warn("[Login FCM Force] Failed to force push token to endpoint during login:", apiErr);
+        }
+      }
     } catch (err: any) {
       console.error('Login error detail:', {
         code: err.code,
@@ -63,6 +84,21 @@ export default function Login() {
              
              if (roleSnap.exists() && roleSnap.data().needsPasswordChange) {
                 // Activation legitimately successful
+                const pendingFcmToken = localStorage.getItem('pending_fcm_token') || localStorage.getItem('androidFcmToken');
+                if (pendingFcmToken) {
+                  try {
+                    const res = await fetch('/api/notifications/register-token', {
+                      method: 'POST',
+                      headers: { 'Content-Type': 'application/json' },
+                      body: JSON.stringify({ empId: cleanId, token: pendingFcmToken })
+                    });
+                    if (res.ok) {
+                      localStorage.removeItem('pending_fcm_token');
+                    }
+                  } catch (apiErr) {
+                    console.warn("[Activation FCM Force] Failed to push token during activation:", apiErr);
+                  }
+                }
                 // Note: We DO NOT turn off needsPasswordChange here because they are using the default password.
                 // The Main Layout will notice needsPasswordChange runs the change password dialog.
                 setSuccessMsg('تم الدخول بنجاح. يرجى تغيير كلمة المرور الافتراضية الخاصة بك الآن.');

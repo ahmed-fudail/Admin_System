@@ -99,6 +99,24 @@ export default function App() {
   // Trigger post-auth sync when user is restored/successful login
   useEffect(() => {
     if (isAuthenticated && user?.empId) {
+      // Fallback Sync: If there is a pending FCM token in localStorage, sync it immediately
+      const pendingToken = localStorage.getItem("pending_fcm_token");
+      if (pendingToken) {
+        console.log("[FCM Bridge] Found unsynced pending FCM token, initiating fallback push:", pendingToken);
+        fetch('/api/notifications/register-token', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ empId: user.empId, token: pendingToken })
+        }).then(res => {
+          if (res.ok) {
+            console.log("[FCM Bridge] Fallback pending FCM registered successfully.");
+            localStorage.removeItem("pending_fcm_token");
+          }
+        }).catch(err => {
+          console.warn("[FCM Bridge] Fallback pending FCM registration request failed:", err);
+        });
+      }
+
       const cachedToken = localStorage.getItem("androidFcmToken");
       if (cachedToken) {
         console.log("[FCM Bridge] Post-login sync initiated for:", user.empId);
