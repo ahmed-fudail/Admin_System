@@ -621,8 +621,16 @@ export default function Dashboard() {
   return (
     <div className={`min-h-screen flex ${navLayout === 'vertical' ? 'flex-col lg:flex-row' : 'flex-col'} font-sans`}>
       {/* Bento Header */}
-      <header className={`sticky top-0 z-50 border-[rgba(148,163,184,0.2)] bg-[#0f172a]/80 backdrop-blur-md ${navLayout === 'vertical' ? 'w-full h-[70px] px-6 flex flex-row items-center justify-between border-b lg:w-[260px] lg:h-screen lg:flex-col lg:items-stretch lg:px-5 lg:py-6 lg:border-l lg:border-b-0 lg:shrink-0 lg:justify-between' : 'h-[70px] px-6 flex items-center justify-between border-b'}`}>
-        <div className={`flex min-w-0 flex-1 ${navLayout === 'vertical' ? 'flex-row items-center gap-6 lg:flex-col lg:gap-10 lg:items-stretch' : 'items-center gap-6'}`}>
+      <header className={`sticky top-0 z-50 border-[rgba(148,163,184,0.2)] bg-[#0f172a]/80 backdrop-blur-md w-full h-auto min-h-[70px] px-4 py-3 sm:px-6 flex flex-col gap-4 border-b mb-4 lg:mb-0 ${
+        navLayout === 'vertical' 
+          ? 'lg:w-[260px] lg:h-screen lg:flex-col lg:items-stretch lg:px-5 lg:py-6 lg:border-l lg:border-b-0 lg:shrink-0 lg:justify-between' 
+          : 'lg:h-[70px] lg:flex-row lg:items-center lg:justify-between'
+      }`}>
+        <div className={`flex items-center justify-between w-full min-w-0 flex-row gap-4 ${
+          navLayout === 'vertical' 
+            ? 'lg:flex-col lg:items-stretch lg:gap-10' 
+            : 'lg:flex-row lg:items-center lg:gap-6'
+        }`}>
           <div className="flex items-center gap-3 shrink-0">
             <div className="w-8 h-8 bg-amber-500 rounded-md flex items-center justify-center font-bold text-slate-900 shadow-lg shadow-amber-500/20">S</div>
             <div className="hidden sm:block">
@@ -631,7 +639,11 @@ export default function Dashboard() {
             </div>
           </div>
 
-          <nav className={`flex min-w-0 ${navLayout === 'vertical' ? 'flex-row items-center gap-1 overflow-x-auto whitespace-nowrap custom-scrollbar flex-nowrap pb-1 lg:flex-col lg:gap-3 lg:items-stretch lg:overflow-visible lg:whitespace-normal' : 'items-center gap-1 overflow-x-auto whitespace-nowrap custom-scrollbar flex-nowrap pb-1'}`}>
+          <nav className={`flex min-w-0 ${
+            navLayout === 'vertical' 
+              ? 'flex-row items-center gap-1 overflow-x-auto whitespace-nowrap custom-scrollbar flex-nowrap pb-1 lg:flex-col lg:gap-3 lg:items-stretch lg:overflow-visible lg:whitespace-normal' 
+              : 'items-center gap-1 overflow-x-auto whitespace-nowrap custom-scrollbar flex-nowrap pb-1'
+          }`}>
             <TabButton 
               active={currentTab === 'overview'} 
               onClick={() => setCurrentTab('overview')} 
@@ -740,56 +752,68 @@ export default function Dashboard() {
           </nav>
         </div>
 
-        <div className={`flex ${navLayout === 'vertical' ? 'flex-row items-center gap-4 lg:mt-auto lg:flex-col lg:gap-4 lg:bg-[#1e293b]/50 lg:p-4 lg:border lg:border-white/5 lg:rounded-xl lg:text-right' : 'items-center gap-4'}`}>
-          <div className="flex gap-2">
-            <span className="status-badge">Role: {user?.role}</span>
+        <div className={`flex flex-col gap-3 w-full lg:w-auto ${
+          navLayout === 'vertical' 
+            ? 'lg:mt-auto lg:flex-col lg:gap-4 lg:bg-[#1e293b]/50 lg:p-4 lg:border lg:border-white/5 lg:rounded-xl lg:text-right' 
+            : 'lg:flex-row lg:items-center lg:gap-4'
+        }`}>
+          {/* Row 1 on mobile: Control Icons */}
+          <div className="order-1 lg:order-2 flex items-center gap-1 justify-center bg-white/[0.03] p-1 rounded-xl border border-white/5 lg:bg-transparent lg:p-0 lg:border-0 shrink-0">
+            {(isGlobalAdmin || safeIncludes(user?.role, 'مدير التصنيع')) && (
+              <button 
+                onClick={() => setShowBroadcastModal(true)}
+                className="p-2 hover:bg-emerald-500/10 text-[#94a3b8] hover:text-emerald-400 rounded-lg transition-all"
+                title="نظام التعاميم والإعلانات الذكي"
+              >
+                <Megaphone className="w-4 h-4" />
+              </button>
+            )}
+            {isGlobalAdmin && (
+              <button 
+              onClick={() => setShowTranslationModal(true)}
+              className="p-2 hover:bg-[#38bdf8]/10 text-emerald-400 hover:text-emerald-300 rounded-lg transition-all"
+              title="إدارة التسميات والترجمة"
+              >
+                <FileText className="w-4 h-4" />
+              </button>
+            )}
+            <button 
+              onClick={() => setShowSettingsModal(true)}
+              className="p-2 hover:bg-[#38bdf8]/10 text-[#94a3b8] hover:text-[#38bdf8] rounded-lg transition-all"
+              title="إعدادات العرض والتفضيلات"
+            >
+              <Settings className="w-4 h-4" />
+            </button>
+            <button 
+              onClick={() => setShowProfileModal(true)}
+              className="p-2 hover:bg-[#fbbf24]/10 text-[#94a3b8] hover:text-[#fbbf24] rounded-lg transition-all"
+              title="الملف الشخصي"
+            >
+              <UserIcon className="w-4 h-4" />
+            </button>
+            <button 
+              onClick={logout}
+              className="p-2 hover:bg-red-500/10 text-red-400/70 hover:text-red-400 rounded-lg transition-all"
+              title="تسجيل الخروج"
+            >
+              <LogOut className="w-4 h-4" />
+            </button>
           </div>
-          {navLayout === 'horizontal' && <div className="w-[1px] h-6 bg-[rgba(148,163,184,0.2)] mx-2"></div>}
-          <div className={`flex ${navLayout === 'vertical' ? 'flex-row items-center gap-3 text-right lg:justify-between lg:w-full' : 'items-center gap-3 text-right'}`}>
-            <div className={navLayout === 'vertical' ? 'block lg:hidden' : 'block'}>
-              <p className="text-sm font-semibold text-[#f8fafc]">{user?.empId === '8842' ? 'مصمم النظام' : (user?.employeeData?.EmpName || user?.empName || 'مستخدم النظام')}</p>
-              <p className="text-[10px] text-[#94a3b8] font-mono leading-none">ID: {user?.empId}</p>
+
+          {/* Desktop divider */}
+          {navLayout === 'horizontal' && <div className="hidden lg:block w-[1px] h-6 bg-[rgba(148,163,184,0.2)] mx-2"></div>}
+
+          {/* Row 2 on mobile: User Info & Badge */}
+          <div className="order-2 lg:order-1 flex flex-col sm:flex-row items-center gap-2 sm:gap-3 text-center lg:text-right w-full lg:w-auto">
+            <div className="flex justify-center shrink-0">
+              <span className="status-badge py-1 px-2.5 text-[10px] font-bold text-[#fbbf24] border border-[#fbbf24]/30 bg-[#fbbf24]/5 rounded-lg whitespace-nowrap">Role: {user?.role}</span>
             </div>
-            <div className="flex items-center gap-1">
-              {(isGlobalAdmin || safeIncludes(user?.role, 'مدير التصنيع')) && (
-                <button 
-                  onClick={() => setShowBroadcastModal(true)}
-                  className="p-2 hover:bg-emerald-500/10 text-[#94a3b8] hover:text-emerald-400 rounded-lg transition-all"
-                  title="نظام التعاميم والإعلانات الذكي"
-                >
-                  <Megaphone className="w-4 h-4" />
-                </button>
-              )}
-              {isGlobalAdmin && (
-                <button 
-                onClick={() => setShowTranslationModal(true)}
-                className="p-2 hover:bg-[#38bdf8]/10 text-emerald-400 hover:text-emerald-300 rounded-lg transition-all"
-                title="إدارة التسميات والترجمة"
-                >
-                  <FileText className="w-4 h-4" />
-                </button>
-              )}
-              <button 
-                onClick={() => setShowSettingsModal(true)}
-                className="p-2 hover:bg-[#38bdf8]/10 text-[#94a3b8] hover:text-[#38bdf8] rounded-lg transition-all"
-                title="إعدادات العرض والتفضيلات"
-              >
-                <Settings className="w-4 h-4" />
-              </button>
-              <button 
-                onClick={() => setShowProfileModal(true)}
-                className="p-2 hover:bg-[#fbbf24]/10 text-[#94a3b8] hover:text-[#fbbf24] rounded-lg transition-all"
-                title="الملف الشخصي"
-              >
-                <UserIcon className="w-4 h-4" />
-              </button>
-              <button 
-                onClick={logout}
-                className="p-2 hover:bg-red-500/10 text-red-400/70 hover:text-red-400 rounded-lg transition-all"
-                title="تسجيل الخروج"
-              >
-                <LogOut className="w-4 h-4" />
-              </button>
+            
+            <div className={navLayout === 'vertical' ? 'block lg:hidden xl:block' : 'block'}>
+              <p className="text-xs sm:text-sm font-bold text-[#f8fafc] max-w-[280px] sm:max-w-none truncate sm:whitespace-normal">
+                {user?.empId === '8842' ? 'مصمم النظام' : (user?.employeeData?.EmpName || user?.empName || 'مستخدم النظام')}
+              </p>
+              <p className="text-[10px] text-[#94a3b8] font-mono leading-none mt-1">ID: {user?.empId}</p>
             </div>
           </div>
         </div>
