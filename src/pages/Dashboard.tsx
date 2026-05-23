@@ -619,10 +619,10 @@ export default function Dashboard() {
   );
 
   return (
-    <div className={`min-h-screen flex ${navLayout === 'vertical' ? 'flex-row' : 'flex-col'} font-sans`}>
+    <div className={`min-h-screen flex ${navLayout === 'vertical' ? 'flex-col lg:flex-row' : 'flex-col'} font-sans`}>
       {/* Bento Header */}
-      <header className={`sticky top-0 z-50 border-[rgba(148,163,184,0.2)] bg-[#0f172a]/80 backdrop-blur-md ${navLayout === 'vertical' ? 'w-[260px] h-screen flex flex-col items-stretch px-5 py-6 border-l shrink-0 justify-between' : 'h-[70px] px-6 flex items-center justify-between border-b'}`}>
-        <div className={`flex min-w-0 flex-1 ${navLayout === 'vertical' ? 'flex-col gap-10' : 'items-center gap-6'}`}>
+      <header className={`sticky top-0 z-50 border-[rgba(148,163,184,0.2)] bg-[#0f172a]/80 backdrop-blur-md ${navLayout === 'vertical' ? 'w-full h-[70px] px-6 flex flex-row items-center justify-between border-b lg:w-[260px] lg:h-screen lg:flex-col lg:items-stretch lg:px-5 lg:py-6 lg:border-l lg:border-b-0 lg:shrink-0 lg:justify-between' : 'h-[70px] px-6 flex items-center justify-between border-b'}`}>
+        <div className={`flex min-w-0 flex-1 ${navLayout === 'vertical' ? 'flex-row items-center gap-6 lg:flex-col lg:gap-10 lg:items-stretch' : 'items-center gap-6'}`}>
           <div className="flex items-center gap-3 shrink-0">
             <div className="w-8 h-8 bg-amber-500 rounded-md flex items-center justify-center font-bold text-slate-900 shadow-lg shadow-amber-500/20">S</div>
             <div className="hidden sm:block">
@@ -631,7 +631,7 @@ export default function Dashboard() {
             </div>
           </div>
 
-          <nav className={`flex min-w-0 ${navLayout === 'vertical' ? 'flex-col gap-3' : 'items-center gap-1 overflow-x-auto whitespace-nowrap custom-scrollbar flex-nowrap pb-1'}`}>
+          <nav className={`flex min-w-0 ${navLayout === 'vertical' ? 'flex-row items-center gap-1 overflow-x-auto whitespace-nowrap custom-scrollbar flex-nowrap pb-1 lg:flex-col lg:gap-3 lg:items-stretch lg:overflow-visible lg:whitespace-normal' : 'items-center gap-1 overflow-x-auto whitespace-nowrap custom-scrollbar flex-nowrap pb-1'}`}>
             <TabButton 
               active={currentTab === 'overview'} 
               onClick={() => setCurrentTab('overview')} 
@@ -740,13 +740,13 @@ export default function Dashboard() {
           </nav>
         </div>
 
-        <div className={`flex ${navLayout === 'vertical' ? 'mt-auto flex-col gap-4 bg-[#1e293b]/50 p-4 border border-white/5 rounded-xl text-right' : 'items-center gap-4'}`}>
+        <div className={`flex ${navLayout === 'vertical' ? 'flex-row items-center gap-4 lg:mt-auto lg:flex-col lg:gap-4 lg:bg-[#1e293b]/50 lg:p-4 lg:border lg:border-white/5 lg:rounded-xl lg:text-right' : 'items-center gap-4'}`}>
           <div className="flex gap-2">
             <span className="status-badge">Role: {user?.role}</span>
           </div>
           {navLayout === 'horizontal' && <div className="w-[1px] h-6 bg-[rgba(148,163,184,0.2)] mx-2"></div>}
-          <div className={`flex ${navLayout === 'vertical' ? 'justify-between items-center w-full' : 'items-center gap-3 text-right'}`}>
-            <div className={navLayout === 'vertical' ? 'hidden' : 'block'}>
+          <div className={`flex ${navLayout === 'vertical' ? 'flex-row items-center gap-3 text-right lg:justify-between lg:w-full' : 'items-center gap-3 text-right'}`}>
+            <div className={navLayout === 'vertical' ? 'block lg:hidden' : 'block'}>
               <p className="text-sm font-semibold text-[#f8fafc]">{user?.empId === '8842' ? 'مصمم النظام' : (user?.employeeData?.EmpName || user?.empName || 'مستخدم النظام')}</p>
               <p className="text-[10px] text-[#94a3b8] font-mono leading-none">ID: {user?.empId}</p>
             </div>
@@ -1077,7 +1077,7 @@ export default function Dashboard() {
                </div>
 
                {/* Constrained scrollable table area */}
-               <div className="flex-1 min-h-[300px] max-h-[500px] overflow-y-auto custom-scrollbar border border-white/5 rounded-xl bg-black/10">
+               <div className="flex-1 min-h-[300px] max-h-[500px] overflow-y-auto overflow-x-auto custom-scrollbar border border-white/5 rounded-xl bg-black/10">
                  <table className="w-full text-xs text-right border-collapse">
                    <thead>
                      <tr className="text-[#94a3b8] border-b border-[rgba(148,163,184,0.1)] sticky top-0 bg-[#0f172a] z-10">

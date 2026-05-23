@@ -47,18 +47,18 @@ export function BroadcastManager({ onClose, editData }: { onClose: () => void, e
 
   return (
     <div className="fixed inset-0 z-[100] bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
-      <div className="bg-[#0f172a] border border-white/10 rounded-2xl shadow-2xl w-full max-w-lg overflow-hidden flex flex-col">
-        <div className="p-4 border-b border-white/5 flex justify-between items-center bg-white/5">
+      <div className="bg-[#0f172a] border border-white/10 rounded-2xl shadow-2xl w-full max-w-lg mx-4 overflow-hidden flex flex-col max-h-[85vh]">
+        <div className="p-4 border-b border-white/5 flex justify-between items-center bg-white/5 shrink-0">
            <div className="flex items-center gap-2 text-emerald-400">
              <Megaphone className="w-5 h-5" />
-             <h3 className="font-bold">نظام التعاميم والإعلانات الذكي</h3>
+             <h3 className="font-bold text-sm">نظام التعاميم والإعلانات الذكي</h3>
            </div>
            <button onClick={onClose} className="p-1 hover:bg-white/10 rounded-lg transition-colors text-slate-400">
              <X className="w-5 h-5" />
            </button>
         </div>
 
-        <div className="p-6">
+        <div className="p-6 flex-1 overflow-y-auto">
           <div className="space-y-4">
              <div>
                 <label className="text-xs text-slate-400 block mb-1">نص التعميم</label>

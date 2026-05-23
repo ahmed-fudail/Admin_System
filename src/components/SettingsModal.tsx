@@ -15,10 +15,10 @@ export default function SettingsModal({ onClose }: SettingsModalProps) {
 
   return (
     <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-[100] p-4 text-right" dir="rtl">
-      <div className="bg-[#1e293b] w-full max-w-md rounded-2xl border border-white/10 shadow-2xl overflow-hidden animate-in zoom-in duration-300">
+      <div className="bg-[#1e293b] w-full max-w-lg mx-4 rounded-2xl border border-white/10 shadow-2xl overflow-hidden flex flex-col max-h-[85vh] animate-in zoom-in duration-300">
         
         {/* Header */}
-        <div className="px-6 py-4 border-b border-white/5 flex justify-between items-center bg-[#0f172a]/50">
+        <div className="px-6 py-4 border-b border-white/5 flex justify-between items-center bg-[#0f172a]/50 shrink-0">
           <div className="flex items-center gap-2">
             <h3 className="font-bold text-lg text-white">إعدادات العرض</h3>
           </div>
@@ -28,7 +28,7 @@ export default function SettingsModal({ onClose }: SettingsModalProps) {
         </div>
 
         {/* Body */}
-        <div className="p-6 space-y-8 max-h-[80vh] overflow-y-auto">
+        <div className="p-6 space-y-8 flex-1 overflow-y-auto">
           
           {/* Theme Preference */}
           <div className="space-y-3">

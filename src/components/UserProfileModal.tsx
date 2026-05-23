@@ -256,7 +256,7 @@ export function UserProfileModal({ onClose, employees }: { onClose: () => void, 
 
   return (
     <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-300" dir="rtl">
-      <div className="bg-[#1e293b] w-full max-w-md rounded-2xl border border-white/10 shadow-2xl overflow-hidden flex flex-col max-h-[90vh] animate-in zoom-in duration-300">
+      <div className="bg-[#1e293b] w-full max-w-lg mx-4 rounded-2xl border border-white/10 shadow-2xl overflow-hidden flex flex-col max-h-[85vh] animate-in zoom-in duration-300">
         <div className="px-6 py-4 border-b border-white/5 flex justify-between items-center bg-[#0f172a]/50 shrink-0">
           <h3 className="text-lg font-bold text-[#f8fafc]">الملف الشخصي والإعدادات</h3>
           <button onClick={onClose} className="p-2 hover:bg-white/5 rounded-full text-[#94a3b8] transition-colors">

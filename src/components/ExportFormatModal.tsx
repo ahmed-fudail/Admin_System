@@ -37,10 +37,10 @@ export default function ExportFormatModal({
           initial={{ opacity: 0, scale: 0.95, y: 20 }}
           animate={{ opacity: 1, scale: 1, y: 0 }}
           exit={{ opacity: 0, scale: 0.95, y: 20 }}
-          className="bg-[#0f172a] border border-white/10 rounded-2xl w-full max-w-md overflow-hidden shadow-2xl"
+          className="bg-[#0f172a] border border-white/10 rounded-2xl w-full max-w-lg mx-4 flex flex-col max-h-[85vh] overflow-hidden shadow-2xl"
         >
           {/* Header */}
-          <div className="p-6 border-b border-white/5 flex items-center justify-between">
+          <div className="p-6 border-b border-white/5 flex items-center justify-between shrink-0">
             <div>
               <h3 className="text-xl font-bold text-white">إصدار المستند</h3>
               <p className="text-xs text-slate-400 mt-1 truncate max-w-[300px]">
@@ -56,7 +56,7 @@ export default function ExportFormatModal({
           </div>
 
           {/* Body */}
-          <div className="p-6 space-y-6">
+          <div className="p-6 space-y-6 flex-1 overflow-y-auto">
             {/* Format Selection */}
             <div className="grid grid-cols-3 gap-3">
               {formats.map((f) => {
