@@ -38,6 +38,12 @@ export default function Login() {
     const email = `${cleanId}@sirte.com`;
     try {
       await signInWithEmailAndPassword(auth, email, password);
+      
+      // Save credentials in Android wrapper's secure storage if the bridge interface is active
+      if (typeof (window as any).Android !== 'undefined' && (window as any).Android.saveCredentials) {
+        console.log('[Android Bridge] Dispatching credentials save event to Android WebView wrapper');
+        (window as any).Android.saveCredentials(cleanId, password);
+      }
     } catch (err: any) {
       console.error('Login error detail:', {
         code: err.code,
@@ -210,6 +216,7 @@ export default function Login() {
               <input
                 type="text"
                 required
+                id="username"
                 name="username"
                 autoComplete="username"
                 value={empId}
@@ -227,6 +234,7 @@ export default function Login() {
               <input
                 type={showPassword ? "text" : "password"}
                 required
+                id="password"
                 name="password"
                 value={password}
                 autoComplete="current-password"

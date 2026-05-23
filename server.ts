@@ -270,7 +270,8 @@ async function startServer() {
           body: body,
         },
         data: {
-          actionUrl: actionUrl || '',
+          actionUrl: actionUrl || '/',
+          click_action: 'FLUTTER_NOTIFICATION_CLICK'
         },
       };
 
@@ -425,7 +426,8 @@ async function startServer() {
           body: body,
         },
         data: {
-          actionUrl: actionUrl || '',
+          actionUrl: actionUrl || '/',
+          click_action: 'FLUTTER_NOTIFICATION_CLICK'
         },
       };
 
