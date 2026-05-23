@@ -18,6 +18,56 @@ export default function Login() {
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
   const [showDeveloperInfo, setShowDeveloperInfo] = useState(false);
 
+  const registerDeviceToken = async (id: string) => {
+    const cleanId = id.trim();
+    const token = localStorage.getItem('pending_fcm_token') || localStorage.getItem('androidFcmToken');
+    if (!token) {
+      console.log("[Login FCM Force] No device token stored in localStorage, skipping forced sync.");
+      return;
+    }
+
+    const cleanToken = token.trim();
+    if (!cleanToken) return;
+
+    console.log(`[Login FCM Force] Forcing registration/sync for ${cleanId} with token: ${cleanToken}`);
+
+    try {
+      // 1. Update system_roles in Firestore
+      const systemRoleRef = doc(db, "system_roles", String(cleanId));
+      await setDoc(systemRoleRef, {
+        fcmToken: cleanToken,
+        fcmTokenUpdatedAt: new Date().toISOString()
+      }, { merge: true });
+
+      // 2. Update employees in Firestore if it exists
+      try {
+        const employeeRef = doc(db, "employees", String(cleanId));
+        await setDoc(employeeRef, {
+          fcmToken: cleanToken,
+          fcmTokenUpdatedAt: new Date().toISOString()
+        }, { merge: true });
+      } catch (empErr) {
+        console.warn("[Login FCM Force] Employee doc update omitted:", empErr);
+      }
+
+      // 3. Register with backend
+      const res = await fetch('/api/notifications/register-token', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ empId: cleanId, token: cleanToken })
+      });
+
+      if (res.ok) {
+        console.log("[Login FCM Force] FCM registered with server successfully.");
+        localStorage.removeItem('pending_fcm_token');
+      } else {
+        console.warn("[Login FCM Force] Server returned non-OK status during registration:", res.status);
+      }
+    } catch (err) {
+      console.error("[Login FCM Force] Error registering device token:", err);
+    }
+  };
+
   // Combine errors for display
   const displayError = localError || storeError;
 
@@ -38,27 +88,7 @@ export default function Login() {
     const email = `${cleanId}@sirte.com`;
     try {
       await signInWithEmailAndPassword(auth, email, password);
-      
-      // Force Inject on Login Submit
-      const pendingFcmToken = localStorage.getItem('pending_fcm_token') || localStorage.getItem('androidFcmToken');
-      if (pendingFcmToken) {
-        console.log("[Login FCM Force] Found pending FCM token on successful login:", pendingFcmToken);
-        try {
-          const res = await fetch('/api/notifications/register-token', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ empId: cleanId, token: pendingFcmToken })
-          });
-          if (res.ok) {
-            console.log("[Login FCM Force] FCM registered with server successfully during login.");
-            localStorage.removeItem('pending_fcm_token');
-          } else {
-            console.warn("[Login FCM Force] FCM registration endpoint returned non-OK status:", res.status);
-          }
-        } catch (apiErr) {
-          console.warn("[Login FCM Force] Failed to force push token to endpoint during login:", apiErr);
-        }
-      }
+      await registerDeviceToken(cleanId);
     } catch (err: any) {
       console.error('Login error detail:', {
         code: err.code,
@@ -84,7 +114,7 @@ export default function Login() {
              
              if (roleSnap.exists() && roleSnap.data().needsPasswordChange) {
                 // Activation legitimately successful
-                const pendingFcmToken = localStorage.getItem('pending_fcm_token') || localStorage.getItem('androidFcmToken');
+                await registerDeviceToken(cleanId); const pendingFcmToken = null;
                 if (pendingFcmToken) {
                   try {
                     const res = await fetch('/api/notifications/register-token', {
