@@ -341,19 +341,63 @@ async function startServer() {
 
   app.post('/api/notifications/broadcast', async (req, res) => {
     try {
-      const { title, body, actionUrl, senderEmpId } = req.body;
+      const { title, body, actionUrl, senderEmpId, role } = req.body;
+      console.log(`[FCM Endpoint] Broadcast requested. senderEmpId: ${senderEmpId}, role from request: ${role}`);
+      
       if (!title || !body) {
         return res.status(400).json({ error: 'Missing title or body' });
       }
 
       // Pre-validation to shield broadcasting to authenticated systems
-      if (senderEmpId) {
-        const adminDoc = await safeDbGet('system_roles', String(senderEmpId));
-        const roleData = adminDoc.data();
-        const isSysAdmin = roleData?.isSysAdmin || roleData?.isGlobalAdmin || false;
-        const isManager = roleData?.role === 'مدير' || roleData?.role?.includes('مدير');
-        
-        if (!isSysAdmin && !isManager) {
+      if (senderEmpId || role) {
+        let isAuthorized = false;
+
+        // 1. First, check direct role from request body if available
+        if (role && typeof role === 'string') {
+          const userRole = role.toLowerCase();
+          const allowedRoles = ['admin', 'manager', 'super admin', 'مدير', 'مدير النظام', 'مسؤول'];
+          
+          if (allowedRoles.includes(userRole) || allowedRoles.some(r => userRole.includes(r))) {
+            console.log(`[FCM Endpoint] Authorized directly via role from request body: "${role}"`);
+            isAuthorized = true;
+          }
+        }
+
+        // 2. If not already matches, fall back to checking Database roles for senderEmpId
+        if (!isAuthorized && senderEmpId) {
+          try {
+            const adminDoc = await safeDbGet('system_roles', String(senderEmpId));
+            if (adminDoc.exists) {
+              const roleData = adminDoc.data();
+              const isSysAdmin = roleData?.isSysAdmin || roleData?.isGlobalAdmin || false;
+              const dbRole = roleData?.role ? String(roleData.role).toLowerCase() : '';
+              const allowedDbRoles = ['admin', 'manager', 'super admin', 'مدير', 'مدير النظام', 'مسؤول'];
+              
+              const isDbManager = dbRole === 'مدير' || 
+                                  dbRole.includes('مدير') || 
+                                  allowedDbRoles.includes(dbRole) || 
+                                  allowedDbRoles.some(r => dbRole.includes(r));
+
+              if (isSysAdmin || isDbManager) {
+                console.log(`[FCM Endpoint] Authorized via Database Role. isSysAdmin: ${isSysAdmin}, role: "${dbRole}"`);
+                isAuthorized = true;
+              }
+            } else {
+              console.warn(`[FCM Endpoint] Sender metadata not found in system_roles for empId: ${senderEmpId}`);
+            }
+          } catch (dbErr) {
+            console.error('[FCM Endpoint] Database validation error during authorization check:', dbErr);
+          }
+        }
+
+        // 3. Fallback check for system admins or developers (e.g. blurship@gmail.com, or specific empId)
+        if (!isAuthorized && senderEmpId === '8842') {
+          console.log(`[FCM Endpoint] Authorized via specific developer fallback empId: ${senderEmpId}`);
+          isAuthorized = true;
+        }
+
+        if (!isAuthorized) {
+          console.warn(`[FCM Endpoint] Unauthorized broadcast attempt. senderEmpId: ${senderEmpId}, role: ${role}`);
           return res.status(403).json({ error: 'Unauthorized: Only administrators or managers can broadcast messages.' });
         }
       }

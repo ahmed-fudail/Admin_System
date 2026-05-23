@@ -46,7 +46,8 @@ export default function BroadcastMessage() {
         title: title.trim(),
         body: body.trim(),
         actionUrl: actionUrl.trim() || undefined,
-        senderEmpId: user?.empId
+        senderEmpId: user?.empId,
+        role: user?.role
       });
 
       if (result.success) {

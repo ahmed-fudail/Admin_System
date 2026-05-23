@@ -14,6 +14,7 @@ interface BroadcastParams {
   body: string;
   actionUrl?: string;
   senderEmpId?: string;
+  role?: string;
 }
 
 export async function sendPushNotification({ targetEmpId, title, body, actionUrl }: SendNotificationParams) {
@@ -59,9 +60,9 @@ export async function sendPushNotification({ targetEmpId, title, body, actionUrl
   }
 }
 
-export async function sendBroadcastNotification({ title, body, actionUrl, senderEmpId }: BroadcastParams) {
+export async function sendBroadcastNotification({ title, body, actionUrl, senderEmpId, role }: BroadcastParams) {
   try {
-    console.log(`[Notification Service] Dispatched broadcast to 'all_employees'`);
+    console.log(`[Notification Service] Dispatched broadcast to 'all_employees' with role: ${role}`);
     const response = await fetch('/api/notifications/broadcast', {
       method: 'POST',
       headers: {
@@ -71,7 +72,8 @@ export async function sendBroadcastNotification({ title, body, actionUrl, sender
         title,
         body,
         actionUrl,
-        senderEmpId
+        senderEmpId,
+        role
       })
     });
     
