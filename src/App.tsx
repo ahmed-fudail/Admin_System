@@ -44,20 +44,12 @@ export default function App() {
       const { user, updateUser } = useAuthStore.getState();
 
       if (user && user.empId) {
-        const lastSyncedKey = `lastSyncedFcmToken_${user.empId}`;
-        const lastSyncedToken = localStorage.getItem(lastSyncedKey);
-
-        if (lastSyncedToken === cleanToken) {
-          console.log("[FCM Bridge] Token has not changed. Skipping Firestore write.");
-          return;
-        }
-
         try {
           // Rule 1: Always enforce absolute Firestore path coercion (String for ID)
           const systemRoleRef = doc(db, "system_roles", String(user.empId));
           const employeeRef = doc(db, "employees", String(user.empId));
 
-          console.log(`[FCM Bridge] Syncing new FCM token to system_roles and employees for empId ${user.empId}`);
+          console.log(`[FCM Bridge] Syncing FCM token to system_roles and employees for empId ${user.empId}`);
           
           await updateDoc(systemRoleRef, {
             fcmToken: cleanToken,
@@ -80,11 +72,13 @@ export default function App() {
               headers: { 'Content-Type': 'application/json' },
               body: JSON.stringify({ empId: user.empId, token: cleanToken })
             });
+            console.log("[FCM Bridge] FCM registered with server successfully.");
           } catch (apiErr) {
             console.warn("[FCM Bridge] Backend register-token endpoint call failed:", apiErr);
           }
 
           // Force local storage and state update to prevent repeated writes
+          const lastSyncedKey = `lastSyncedFcmToken_${user.empId}`;
           localStorage.setItem(lastSyncedKey, cleanToken);
           updateUser({ ...user, fcmToken: cleanToken });
           console.log("[FCM Bridge] FCM token synchronized successfully.");
@@ -107,14 +101,9 @@ export default function App() {
     if (isAuthenticated && user?.empId) {
       const cachedToken = localStorage.getItem("androidFcmToken");
       if (cachedToken) {
-        const lastSyncedKey = `lastSyncedFcmToken_${user.empId}`;
-        const lastSyncedToken = localStorage.getItem(lastSyncedKey);
-
-        if (lastSyncedToken !== cachedToken) {
-          console.log("[FCM Bridge] Cached token found post-login. Initiating sync for:", user.empId);
-          if (window.setAndroidFcmToken) {
-            window.setAndroidFcmToken(cachedToken);
-          }
+        console.log("[FCM Bridge] Post-login sync initiated for:", user.empId);
+        if (window.setAndroidFcmToken) {
+          window.setAndroidFcmToken(cachedToken);
         }
       }
     }
