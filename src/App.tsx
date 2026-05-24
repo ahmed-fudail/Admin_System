@@ -13,8 +13,42 @@ declare global {
       getFcmToken?: () => string;
       onUserLoginSuccess?: (empId: string) => void;
     };
+    __nativeFcmToken?: string;
+    __onNativeTokenReady?: (token: string) => void;
+    executeFcmWebSync?: (empId: string, token: string) => Promise<void>;
   }
 }
+
+// Shared Fetch Worker to register token via Web Route
+export async function executeFcmWebSync(empId: string, token: string) {
+  try {
+    const res = await fetch("https://soc-admin.onrender.com/api/notifications/register-token", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ empId: String(empId), fcmToken: token })
+    });
+    if (res.ok) {
+      console.log("[FCM Registration] Successfully committed to DB via Global Web Route!");
+    }
+  } catch (err) {
+    console.error("[FCM Registration] Web sync network crash:", err);
+  }
+}
+
+// Define the global catcher immediately on script execution to avoid mounting race conditions
+window.__nativeFcmToken = window.__nativeFcmToken || "";
+
+window.__onNativeTokenReady = function(token: string) {
+  window.__nativeFcmToken = token;
+  console.log("[Global FCM Native Bridge] Token planted successfully via direct inject:", token.substring(0, 10));
+  // If an active logged-in employee ID exists in localStorage or context, trigger sync instantly
+  const savedEmpId = localStorage.getItem("empId") || window.localStorage?.getItem("user_empId");
+  if (savedEmpId) {
+    executeFcmWebSync(savedEmpId, token);
+  }
+};
+
+window.executeFcmWebSync = executeFcmWebSync;
 
 // Components
 import Login from './pages/Login';
@@ -93,31 +127,6 @@ export const syncNativeToken = async (empId: string): Promise<boolean> => {
 
 export default function App() {
   const { restoreSession, isRestoringSession, isAuthenticated, user, setError } = useAuthStore();
-  const currentUser = user;
-
-  // Direct Callback catch for Native Injected Window Token
-  useEffect(() => {
-    (window as any).__onNativeTokenReady = async (token: string) => {
-      console.log("[Backup FCM Sync] Token received via direct native injection wrapper trigger.");
-      if (token && token.trim() !== "" && currentUser?.empId) {
-        try {
-          await fetch("https://soc-admin.onrender.com/api/notifications/register-token", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ empId: currentUser.empId, fcmToken: token })
-          });
-          console.log("[Backup FCM Sync] Successfully registered client token via direct injection fetch.");
-        } catch (err) {
-          console.error("[Backup FCM Sync] Failed to register injected token via Web Fetch:", err);
-        }
-      } else {
-        console.log("[Backup FCM Sync] Missing token or authenticated currentUser.empId. Skipping fetch.");
-      }
-    };
-    return () => {
-      delete (window as any).__onNativeTokenReady;
-    };
-  }, [currentUser]);
 
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, (firebaseUser) => {
@@ -137,6 +146,17 @@ export default function App() {
   // Trigger post-auth sync when user is restored/successful login
   useEffect(() => {
     if (isAuthenticated && user?.empId) {
+      // Right after updating auth state/session
+      const currentEmpId = String(user.empId);
+      localStorage.setItem("empId", currentEmpId); // Cache it for the global listener
+
+      // Check if Android already planted the token while login was processing
+      const alreadyInjectedToken = window.__nativeFcmToken;
+      if (alreadyInjectedToken && alreadyInjectedToken.trim() !== "") {
+        console.log("[Login Sync] Found pre-injected token in window object. Syncing immediately.");
+        executeFcmWebSync(currentEmpId, alreadyInjectedToken);
+      }
+
       // 1. Fallback Sync: Try to sync from standard AndroidInterface immediately
       syncNativeToken(user.empId);
 

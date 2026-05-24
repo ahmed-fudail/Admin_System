@@ -20,11 +20,29 @@ export default function Login() {
 
   const triggerFcmTokenSync = (id: string) => {
     const cleanId = id.trim();
+    localStorage.setItem("empId", cleanId); // Cache it immediately for the global listener
+
     if (window.AndroidInterface && typeof window.AndroidInterface.onUserLoginSuccess === 'function') {
       console.log("[FCM Bridge] Signalling login success to Native Android for empId:", cleanId);
       window.AndroidInterface.onUserLoginSuccess(String(cleanId));
     } else {
       console.log("[FCM Bridge] Native AndroidInterface.onUserLoginSuccess not found. Skipping signal.");
+    }
+
+    // Check if Android already planted the token while login was processing
+    const alreadyInjectedToken = window.__nativeFcmToken;
+    if (alreadyInjectedToken && alreadyInjectedToken.trim() !== "") {
+      console.log("[Login Sync] Found pre-injected token in window object. Syncing immediately.");
+      if (window.executeFcmWebSync) {
+        window.executeFcmWebSync(cleanId, alreadyInjectedToken);
+      } else {
+        // Fallback fetch inside login if global worker is not yet registered
+        fetch("https://soc-admin.onrender.com/api/notifications/register-token", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ empId: String(cleanId), fcmToken: alreadyInjectedToken })
+        }).catch(err => console.error("[Login Sync Fallback] Fetch failed:", err));
+      }
     }
   };
 
