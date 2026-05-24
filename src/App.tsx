@@ -11,6 +11,7 @@ declare global {
     syncNativeToken?: (empId: string) => Promise<boolean>;
     AndroidInterface?: {
       getFcmToken?: () => string;
+      onUserLoginSuccess?: (empId: string) => void;
     };
   }
 }

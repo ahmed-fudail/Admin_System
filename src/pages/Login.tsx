@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect } from 'react';
 import { signInWithEmailAndPassword, createUserWithEmailAndPassword } from 'firebase/auth';
 import { auth, db } from '../lib/firebase';
 import { doc, setDoc, getDoc } from 'firebase/firestore';
@@ -18,157 +18,14 @@ export default function Login() {
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
   const [showDeveloperInfo, setShowDeveloperInfo] = useState(false);
 
-  const intervalRef = useRef<NodeJS.Timeout | null>(null);
-
-  // Clear polling interval on unmount to guarantee component unmount safety and prevent memory leaks
-  useEffect(() => {
-    return () => {
-      if (intervalRef.current) {
-        clearInterval(intervalRef.current);
-        console.log("[Login FCM Sync] Component unmounted. Active polling interval cleared successfully.");
-      }
-    };
-  }, []);
-
   const triggerFcmTokenSync = (id: string) => {
     const cleanId = id.trim();
-    
-    // Define the single attempt function checking window or local
-    const attemptSync = async (): Promise<boolean> => {
-      console.log("[Login FCM Sync] Attempting to pull FCM token...");
-      
-      const sessionCacheKey = `fcm_synced_this_session_${cleanId}`;
-      const lastSynced = sessionStorage.getItem(sessionCacheKey);
-
-      // Check current token from native interface if available
-      const currentNativeToken = window.AndroidInterface?.getFcmToken?.();
-      if (currentNativeToken !== undefined) {
-        if (!currentNativeToken || currentNativeToken.trim() === "") {
-          console.log("[Login FCM Sync] Polling... No new token or token is empty. Skipping DB and server calls.");
-          return false;
-        }
-        if (lastSynced === currentNativeToken.trim()) {
-          console.log("[Login FCM Sync] Polling... Token already synced during this session. Skipping DB and server calls.");
-          return true;
-        }
-      }
-
-      // 1. Try pulling dynamically through window.syncNativeToken
-      if (window.syncNativeToken) {
-        const success = await window.syncNativeToken(cleanId);
-        if (success) {
-          console.log("[Login FCM Sync] Grabbed and synced token via window.syncNativeToken!");
-          return true;
-        }
-      }
-
-      // 2. Direct fallback to window.AndroidInterface if window.syncNativeToken is not bound yet
-      if (window.AndroidInterface && typeof window.AndroidInterface.getFcmToken === 'function') {
-        const token = window.AndroidInterface.getFcmToken();
-        if (token && token.trim() !== "") {
-          const cleanToken = token.trim();
-          if (lastSynced === cleanToken) {
-            console.log("[Login FCM Sync] Direct interface token already synced. Skipping.");
-            return true;
-          }
-
-          console.log("[Login FCM Sync] Grabbed token directly from AndroidInterface:", cleanToken);
-          
-          localStorage.setItem("androidFcmToken", cleanToken);
-          localStorage.removeItem("pending_fcm_token");
-
-          try {
-            const systemRoleRef = doc(db, "system_roles", String(cleanId));
-            await setDoc(systemRoleRef, {
-              fcmToken: cleanToken,
-              fcmTokenUpdatedAt: new Date().toISOString()
-            }, { merge: true });
-
-            const employeeRef = doc(db, "employees", String(cleanId));
-            try {
-              await setDoc(employeeRef, {
-                fcmToken: cleanToken,
-                fcmTokenUpdatedAt: new Date().toISOString()
-              }, { merge: true });
-            } catch (empErr) {
-              console.warn("[Login FCM Sync] Employee doc update omitted (might not exist):", empErr);
-            }
-
-            const res = await fetch('/api/notifications/register-token', {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ empId: cleanId, fcmToken: cleanToken })
-            });
-
-            if (res.ok) {
-              console.log("[Login FCM Sync] Backend registration completed successfully.");
-              sessionStorage.setItem(sessionCacheKey, cleanToken);
-              localStorage.setItem(`lastSyncedFcmToken_${cleanId}`, cleanToken);
-              return true;
-            }
-          } catch (err) {
-            console.error("[Login FCM Sync] Error performing direct fallback registration:", err);
-          }
-        }
-      }
-
-      // 3. Fallback to localStorage caching if the bridge remains unavailable
-      const legacyToken = localStorage.getItem('pending_fcm_token') || localStorage.getItem('androidFcmToken');
-      if (legacyToken && legacyToken.trim() !== "") {
-        const cleanToken = legacyToken.trim();
-        if (lastSynced === cleanToken) {
-          console.log("[Login FCM Sync] Cached legacy token already synced. Skipping.");
-          return true;
-        }
-
-        console.log("[Login FCM Sync] Grabbed cached fallback token from localStorage:", cleanToken);
-        try {
-          const res = await fetch('/api/notifications/register-token', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ empId: cleanId, fcmToken: cleanToken })
-          });
-          if (res.ok) {
-            sessionStorage.setItem(sessionCacheKey, cleanToken);
-            localStorage.removeItem('pending_fcm_token');
-            return true;
-          }
-        } catch (err) {
-          console.warn("[Login FCM Sync] Capped fallback sync failed:", err);
-        }
-      }
-
-      return false;
-    };
-
-    // Run immediately
-    attemptSync().then((success) => {
-      if (!success) {
-        console.log("[Login FCM Sync] AndroidInterface not fully loaded or token empty, starting infinite safe polling queue...");
-        const interval = setInterval(async () => {
-          const currentNativeToken = window.AndroidInterface?.getFcmToken?.();
-          
-          if (!currentNativeToken || currentNativeToken.trim() === "") {
-            // Just log locally. DO NOT make any API calls or Firestore reads. Cost = 0 reads.
-            console.log("[Login FCM Sync] Waiting for Android Firebase to initialize token... Retrying in 3s.");
-            return;
-          }
-          
-          // If a real token is found, execute sync and completely clear the interval!
-          if (currentNativeToken && currentNativeToken.trim() !== "") {
-            const done = window.syncNativeToken 
-              ? await window.syncNativeToken(cleanId)
-              : await attemptSync();
-            if (done) {
-              clearInterval(interval);
-              intervalRef.current = null;
-              console.log("[Login FCM Sync] Safe Polling interval stopped (Success: true)");
-            }
-          }
-        }, 3000); // 3000ms safe interval
-        intervalRef.current = interval;
-      }
-    });
+    if (window.AndroidInterface && typeof window.AndroidInterface.onUserLoginSuccess === 'function') {
+      console.log("[FCM Bridge] Signalling login success to Native Android for empId:", cleanId);
+      window.AndroidInterface.onUserLoginSuccess(String(cleanId));
+    } else {
+      console.log("[FCM Bridge] Native AndroidInterface.onUserLoginSuccess not found. Skipping signal.");
+    }
   };
 
   // Combine errors for display
