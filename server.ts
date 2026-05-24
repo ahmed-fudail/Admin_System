@@ -184,7 +184,7 @@ async function convertToPdfHelper(accessToken: string, fileBase64: string, exten
 
 async function startServer() {
   const app = express();
-  const PORT = 3000;
+  const port = process.env.PORT ? parseInt(process.env.PORT, 10) : 3000;
 
   app.use(cors());
   app.use(express.json({ limit: '50mb' }));
@@ -745,8 +745,10 @@ async function startServer() {
     });
   }
 
-  app.listen(PORT, "0.0.0.0", () => {
-    console.log(`Server running on http://localhost:${PORT}`);
+  // Update your server listen execution
+  app.listen(port, '0.0.0.0', () => {
+    console.log(`Firebase Admin Initialized Successfully`);
+    console.log(`Server running dynamically on port: ${port}`);
   });
 }
 
