@@ -28,12 +28,12 @@ export const syncNativeToken = async (empId: string): Promise<boolean> => {
   const lastSynced = sessionStorage.getItem(sessionCacheKey);
 
   if (!currentToken || currentToken.trim() === "") {
-    console.log("[FCM Bridge] Polling... No new token or token is empty. Skipping DB and server calls.");
+    console.log("[FCM Bridge] Sync check: No new token or token is empty. Skipping DB and server calls.");
     return false;
   }
 
   if (lastSynced === currentToken.trim()) {
-    console.log("[FCM Bridge] Polling... Token already synced during this session. Skipping DB and server calls.");
+    console.log("[FCM Bridge] Sync check: Token already synced during this session. Skipping DB and server calls.");
     return true;
   }
 

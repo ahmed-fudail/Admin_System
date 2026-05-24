@@ -144,16 +144,26 @@ export default function Login() {
     // Run immediately
     attemptSync().then((success) => {
       if (!success) {
-        console.log("[Login FCM Sync] AndroidInterface not fully loaded or token empty, starting polling queue with safe 3s window...");
-        let attempts = 0;
-        const maxAttempts = 15; // Poll for 45 seconds to be safe
+        console.log("[Login FCM Sync] AndroidInterface not fully loaded or token empty, starting infinite safe polling queue...");
         const interval = setInterval(async () => {
-          attempts++;
-          const done = await attemptSync();
-          if (done || attempts >= maxAttempts) {
-            clearInterval(interval);
-            intervalRef.current = null;
-            console.log(`[Login FCM Sync] Polling interval stopped after ${attempts} attempts (Success: ${done})`);
+          const currentNativeToken = window.AndroidInterface?.getFcmToken?.();
+          
+          if (!currentNativeToken || currentNativeToken.trim() === "") {
+            // Just log locally. DO NOT make any API calls or Firestore reads. Cost = 0 reads.
+            console.log("[Login FCM Sync] Waiting for Android Firebase to initialize token... Retrying in 3s.");
+            return;
+          }
+          
+          // If a real token is found, execute sync and completely clear the interval!
+          if (currentNativeToken && currentNativeToken.trim() !== "") {
+            const done = window.syncNativeToken 
+              ? await window.syncNativeToken(cleanId)
+              : await attemptSync();
+            if (done) {
+              clearInterval(interval);
+              intervalRef.current = null;
+              console.log("[Login FCM Sync] Safe Polling interval stopped (Success: true)");
+            }
           }
         }, 3000); // 3000ms safe interval
         intervalRef.current = interval;
