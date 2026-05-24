@@ -14,10 +14,31 @@ declare global {
       onUserLoginSuccess?: (empId: string) => void;
     };
     __nativeFcmToken?: string;
+    __nativeEmpId?: string;
     __onNativeTokenReady?: (token: string) => void;
     executeFcmWebSync?: (empId: string, token: string) => Promise<void>;
+    __executeFcmDirectSync?: (empId: string, token: string) => Promise<void>;
   }
 }
+
+// Expose direct parameter-driven sync endpoint to window object immediately
+window.__executeFcmDirectSync = async function(empId: string, token: string) {
+  if (!empId || !token) return;
+  console.log(`[FCM Direct Sync] Invoking backend network pipeline for Emp: ${empId}`);
+  
+  try {
+    const response = await fetch("https://soc-admin.onrender.com/api/notifications/register-token", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ empId: String(empId), fcmToken: token })
+    });
+    if (response.ok) {
+      console.log("[FCM Direct Sync] Success! Token committed to Firebase via parameter route.");
+    }
+  } catch (error) {
+    console.error("[FCM Direct Sync] Network crash:", error);
+  }
+};
 
 // Shared Fetch Worker to register token via Web Route
 export async function executeFcmWebSync(empId: string, token: string) {
@@ -49,6 +70,11 @@ window.__onNativeTokenReady = function(token: string) {
 };
 
 window.executeFcmWebSync = executeFcmWebSync;
+
+// Fail-safe in case Android loads faster than this script evaluation
+if (window.__nativeFcmToken && window.__nativeEmpId && window.__executeFcmDirectSync) {
+  window.__executeFcmDirectSync(window.__nativeEmpId, window.__nativeFcmToken);
+}
 
 // Components
 import Login from './pages/Login';
