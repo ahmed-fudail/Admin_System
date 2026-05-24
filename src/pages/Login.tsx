@@ -1,10 +1,11 @@
 import React, { useState, useEffect } from 'react';
 import { signInWithEmailAndPassword, createUserWithEmailAndPassword } from 'firebase/auth';
-import { auth, db } from '../lib/firebase';
+import { auth, db, messaging } from '../lib/firebase';
 import { doc, setDoc, getDoc } from 'firebase/firestore';
 import { User, Lock, AlertCircle, Database, CheckCircle2, Eye, EyeOff, Send, X } from 'lucide-react';
 import { useAuthStore } from '../store/authStore';
 import { addDoc, collection, serverTimestamp } from 'firebase/firestore';
+import { getToken } from 'firebase/messaging';
 
 export default function Login() {
   const { error: storeError, setError: setStoreError } = useAuthStore();
@@ -18,7 +19,7 @@ export default function Login() {
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
   const [showDeveloperInfo, setShowDeveloperInfo] = useState(false);
 
-  const triggerFcmTokenSync = (id: string) => {
+  const triggerFcmTokenSync = async (id: string) => {
     const cleanId = id.trim();
     localStorage.setItem("empId", cleanId); // Cache it immediately for the global listener
 
@@ -29,20 +30,34 @@ export default function Login() {
       console.log("[FCM Bridge] Native AndroidInterface.onUserLoginSuccess not found. Skipping signal.");
     }
 
-    // Check if Android already planted the token while login was processing
-    const alreadyInjectedToken = window.__nativeFcmToken;
-    if (alreadyInjectedToken && alreadyInjectedToken.trim() !== "") {
-      console.log("[Login Sync] Found pre-injected token in window object. Syncing immediately.");
-      if (window.executeFcmWebSync) {
-        window.executeFcmWebSync(cleanId, alreadyInjectedToken);
-      } else {
-        // Fallback fetch inside login if global worker is not yet registered
-        fetch("https://soc-admin.onrender.com/api/notifications/register-token", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ empId: String(cleanId), fcmToken: alreadyInjectedToken })
-        }).catch(err => console.error("[Login Sync Fallback] Fetch failed:", err));
+    // Pure Web-Side FCM Integration
+    try {
+      if (typeof Notification !== 'undefined') {
+        const permission = await Notification.requestPermission();
+
+        if (permission === "granted") {
+          const vapidKey = import.meta.env.VITE_FIREBASE_VAPID_KEY || "YOUR_PUBLIC_VAPID_KEY_FROM_FIREBASE_CONSOLE";
+          const webFcmToken = await getToken(messaging, { 
+            vapidKey: vapidKey 
+          });
+
+          if (webFcmToken) {
+            console.log("[Web FCM] Token generated dynamically via Browser context:", webFcmToken.substring(0, 10));
+
+            // Send via the working fetch pipeline
+            await fetch("https://soc-admin.onrender.com/api/notifications/register-token", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ empId: cleanId, fcmToken: webFcmToken })
+            });
+            console.log("[Web FCM] Token successfully synchronized to Render!");
+          }
+        } else {
+          console.warn("[Web FCM] Notification permission denied by user.");
+        }
       }
+    } catch (webFcmErr) {
+      console.error("[Web FCM] Error generating token on frontend:", webFcmErr);
     }
   };
 
