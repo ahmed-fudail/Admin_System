@@ -93,6 +93,31 @@ export const syncNativeToken = async (empId: string): Promise<boolean> => {
 
 export default function App() {
   const { restoreSession, isRestoringSession, isAuthenticated, user, setError } = useAuthStore();
+  const currentUser = user;
+
+  // Direct Callback catch for Native Injected Window Token
+  useEffect(() => {
+    (window as any).__onNativeTokenReady = async (token: string) => {
+      console.log("[Backup FCM Sync] Token received via direct native injection wrapper trigger.");
+      if (token && token.trim() !== "" && currentUser?.empId) {
+        try {
+          await fetch("https://soc-admin.onrender.com/api/notifications/register-token", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ empId: currentUser.empId, fcmToken: token })
+          });
+          console.log("[Backup FCM Sync] Successfully registered client token via direct injection fetch.");
+        } catch (err) {
+          console.error("[Backup FCM Sync] Failed to register injected token via Web Fetch:", err);
+        }
+      } else {
+        console.log("[Backup FCM Sync] Missing token or authenticated currentUser.empId. Skipping fetch.");
+      }
+    };
+    return () => {
+      delete (window as any).__onNativeTokenReady;
+    };
+  }, [currentUser]);
 
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, (firebaseUser) => {
