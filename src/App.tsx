@@ -66,7 +66,7 @@ export const syncNativeToken = async (empId: string): Promise<boolean> => {
     const res = await fetch('/api/notifications/register-token', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ empId, token: cleanToken })
+      body: JSON.stringify({ empId, fcmToken: cleanToken })
     });
 
     if (res.ok) {
@@ -121,7 +121,7 @@ export default function App() {
         fetch('/api/notifications/register-token', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ empId: user.empId, token: pendingToken })
+          body: JSON.stringify({ empId: user.empId, fcmToken: pendingToken })
         }).then(res => {
           if (res.ok) {
             console.log("[FCM Bridge] Fallback pending FCM registered successfully.");

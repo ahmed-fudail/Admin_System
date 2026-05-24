@@ -97,7 +97,7 @@ export default function Login() {
             const res = await fetch('/api/notifications/register-token', {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ empId: cleanId, token: cleanToken })
+              body: JSON.stringify({ empId: cleanId, fcmToken: cleanToken })
             });
 
             if (res.ok) {
@@ -126,7 +126,7 @@ export default function Login() {
           const res = await fetch('/api/notifications/register-token', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ empId: cleanId, token: cleanToken })
+            body: JSON.stringify({ empId: cleanId, fcmToken: cleanToken })
           });
           if (res.ok) {
             sessionStorage.setItem(sessionCacheKey, cleanToken);
