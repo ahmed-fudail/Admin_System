@@ -891,8 +891,8 @@ export default function AppraisalsTab({ isGlobalAdmin, userSection }: { isGlobal
         </table>
       </div>
 
-      <div className="flex justify-between items-center bg-[#fbbf24]/10 border border-[#fbbf24]/20 p-6 rounded-xl">
-        <div>
+      <div className="flex flex-col lg:flex-row gap-6 justify-between items-stretch lg:items-center bg-[#fbbf24]/10 border border-[#fbbf24]/20 p-6 rounded-xl">
+        <div className="shrink-0">
           <p className="text-[#fbbf24] text-sm font-bold mb-1">النتيجة النهائية للموظف</p>
           <div className="flex gap-4 items-end">
             <span className="text-4xl font-black text-white">{finalTotalScore.toFixed(1)}<span className="text-xl text-slate-400">/100</span></span>
@@ -902,24 +902,24 @@ export default function AppraisalsTab({ isGlobalAdmin, userSection }: { isGlobal
           </div>
         </div>
         
-        <div className="flex gap-3">
+        <div className="flex flex-col sm:flex-row sm:flex-wrap gap-3 items-stretch sm:items-center lg:justify-end">
           <button 
             onClick={handleSaveOnly}
-            className="flex items-center gap-2 bg-gradient-to-r from-emerald-500 to-emerald-600 text-white px-6 py-3 rounded-xl hover:opacity-90 transition-opacity font-bold shadow-lg"
+            className="flex items-center justify-center gap-2 bg-gradient-to-r from-emerald-500 to-emerald-600 text-white px-5 py-2.5 sm:px-6 sm:py-3 rounded-xl hover:opacity-90 transition-opacity font-bold shadow-lg whitespace-nowrap text-sm sm:text-base"
           >
             <CheckCircle className="w-5 h-5" /> حفظ واعتماد
           </button>
           
           <button 
             onClick={() => generateDocument('word')}
-            className="flex items-center gap-2 bg-black/30 border border-[#38bdf8]/50 text-[#38bdf8] px-6 py-3 rounded-xl hover:bg-[#38bdf8]/10 transition-colors font-bold"
+            className="flex items-center justify-center gap-2 bg-black/30 border border-[#38bdf8]/50 text-[#38bdf8] px-5 py-2.5 sm:px-6 sm:py-3 rounded-xl hover:bg-[#38bdf8]/10 transition-colors font-bold whitespace-nowrap text-sm sm:text-base"
           >
             <FileText className="w-5 h-5" /> تحميل بصيغة Word
           </button>
           
           <button 
             onClick={() => generateDocument('pdf')}
-            className="flex items-center gap-2 bg-[#dc2626] text-white px-6 py-3 rounded-xl hover:bg-[#ef4444] transition-colors font-bold shadow-lg"
+            className="flex items-center justify-center gap-2 bg-[#dc2626] text-white px-5 py-2.5 sm:px-6 sm:py-3 rounded-xl hover:bg-[#ef4444] transition-colors font-bold shadow-lg whitespace-nowrap text-sm sm:text-base"
           >
             <FileText className="w-5 h-5" /> إصدار PDF رسمي
           </button>

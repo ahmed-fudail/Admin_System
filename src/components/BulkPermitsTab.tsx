@@ -246,7 +246,7 @@ export default function BulkPermitsTab({ isGlobalAdmin }: { isGlobalAdmin: boole
       <div className="bento-card border-[#38bdf8]/30">
         <h2 className="text-xl font-bold text-white mb-4 flex items-center gap-2">
           <FileDown className="w-5 h-5 text-[#38bdf8]" />
-          إصدار التصاريح الجماعية
+          إصدار التصاريح المؤقتة
         </h2>
 
         {status && (
@@ -380,11 +380,11 @@ export default function BulkPermitsTab({ isGlobalAdmin }: { isGlobalAdmin: boole
                 {filteredEmployees.length === 0 ? (
                   <div className="text-center py-12 text-[#94a3b8] text-xs">لا يوجد موظفين تطابق عوامل التصفية.</div>
                 ) : (
-                  filteredEmployees.map(emp => {
+                  filteredEmployees.map((emp, index) => {
                     const isSelected = selectedEmpIds.includes(emp.EmpID);
                     return (
                       <div 
-                        key={emp.EmpID} 
+                        key={emp.id || emp.EmpID || index} 
                         onClick={() => toggleSelectEmployee(emp.EmpID)}
                         className={`grid grid-cols-12 gap-2 p-2.5 rounded-lg text-xs items-center cursor-pointer transition-all border ${
                           isSelected ? 'bg-[#38bdf8]/10 border-[#38bdf8]/30 hover:bg-[#38bdf8]/20' : 'bg-transparent border-transparent hover:bg-white/5'

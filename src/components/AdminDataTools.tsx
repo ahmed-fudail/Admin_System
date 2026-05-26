@@ -2702,7 +2702,7 @@ export default function AdminDataTools({
                   { key: 'appraisal_tab', label: 'التقييم السنوي' },
                   { key: 'requests_tab', label: 'صندوق الطلبات الواردة' },
                   { key: 'archive_tab', label: 'الأرشيف الإداري' },
-                  { key: 'bulk_permits_tab', label: 'إصدار التصاريح الجماعية' },
+                  { key: 'bulk_permits_tab', label: 'إصدار التصاريح المؤقتة' },
                   { key: 'manage_data', label: 'إدارة البيانات والقوالب' }
                 ].map(module => (
                   <div key={module.key} className="bg-[#0f172a] p-4 rounded-xl border border-white/10">
